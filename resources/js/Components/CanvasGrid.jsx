@@ -5,8 +5,9 @@ import { drawGrid, drawVerticalGrid, getHalfCellShift, getHorizontalPosition } f
 import { addCell, commitDrawing, setDrawnCells } from "../store/gridSlice.js";
 import { floodFill } from "../utils/floodFill";
 import { copyCells, pasteCells } from "../utils/selectionClipboard.js";
+import { underlayRect } from "../utils/imageUnderlay.js";
 
-export const CanvasGrid = ({ offsetDirection = null, clipboardRef }) => {
+export const CanvasGrid = ({ offsetDirection = null, clipboardRef, underlay }) => {
     const dispatch = useDispatch();
     const {
         gridWidth,
@@ -234,7 +235,7 @@ export const CanvasGrid = ({ offsetDirection = null, clipboardRef }) => {
         e.preventDefault();
     };
 
-    return (
+    const canvas = (
         <canvas
             id={offsetDirection ? "offset-canvas" : "normal-canvas"}
             ref={canvasRef}
@@ -247,6 +248,18 @@ export const CanvasGrid = ({ offsetDirection = null, clipboardRef }) => {
             onContextMenu={handleContextMenu}
             style={{ cursor }}
         />
+    );
+
+    const rect = underlay && underlayRect(underlay.image, gridWidth, gridHeight, underlay);
+    return (
+        <div className="editor-layered-grid">
+            {rect && <div className="editor-image-underlay" style={{left: margin, top: margin, width: gridWidth, height: gridHeight}}>
+                <img src={underlay.image.src} alt="" style={{
+                    left: rect.x, top: rect.y, width: rect.width, height: rect.height,
+                }} />
+            </div>}
+            {canvas}
+        </div>
     );
 };
 

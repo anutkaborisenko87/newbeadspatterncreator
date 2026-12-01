@@ -63,6 +63,7 @@ class HandleInertiaRequests extends Middleware
             'url' => is_null($locale) ? $request->getPathInfo() : str_replace("/$locale", "", $request->getPathInfo()),
             'locale' => $locale ?? '',
             'bead_preview_label' => fn () => __('main.bead_preview'),
+            'editor_image_underlay' => fn () => __('main.editor_image_underlay'),
             'publicationEditLabel' => fn () => __('main.gallery_publication.edit'),
             'patternLikeLabels' => fn () => __('main.pattern_likes'),
             'patternDownloadLabels' => fn () => __('main.pattern_download'),
