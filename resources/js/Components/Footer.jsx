@@ -4,24 +4,28 @@ import {useSelector} from "react-redux";
 import LocaleSettingsProfile from "@/Components/LocaleSettingsProfile.jsx";
 import {useWindowSize} from "react-use";
 
+const socialNetworks = {telegram: 'Telegram', facebook: 'Facebook', instagram: 'Instagram'};
+
 const Footer = () => {
-    const {nav_menu, locale} = usePage().props;
+    const {nav_menu, locale, footerSocialLinks = {}} = usePage().props;
     const {width} = useWindowSize();
     const {mode} = useSelector((state) => state.themeMode);
+    const socials = Object.entries(socialNetworks).filter(([name]) => footerSocialLinks[name]);
+    const light = mode === '' || mode === 'positive';
     return (
         <footer className="footer-full">
             <div className='footer mx-full-screen'>
                 <div
                     className={'w-1/4 text-footer-text-light-positive dark:text-footer-text-dark-negative negative:text-footer-text-dark-negative'}>
                     <p>Copyright ©</p></div>
-                <div className="flex items-center justify-center mx-auto w-1/2 gap-[0.5em]">
-                    <Icon name="telegram" size="18" color={mode === '' || mode === 'positive' ? '#0E0448' : '#B9B1EE'}
-                          background={mode === '' || mode === 'positive' ? '#B9B1EE' : '#0E0448'}/>
-                    <Icon name="facebook" size="18" color={mode === '' || mode === 'positive' ? '#0E0448' : '#B9B1EE'}
-                          background={mode === '' || mode === 'positive' ? '#B9B1EE' : '#0E0448'}/>
-                    <Icon name="instagram" size="18" color={mode === '' || mode === 'positive' ? '#0E0448' : '#B9B1EE'}
-                          background={mode === '' || mode === 'positive' ? '#B9B1EE' : '#0E0448'}/>
-                </div>
+                {socials.length > 0 && <div className="flex items-center justify-center mx-auto w-1/2 gap-[0.5em]">
+                    {socials.map(([name, label]) => (
+                        <a key={name} href={footerSocialLinks[name]} aria-label={label}>
+                            <Icon name={name} size="18" color={light ? '#0E0448' : '#B9B1EE'}
+                                  background={light ? '#B9B1EE' : '#0E0448'}/>
+                        </a>
+                    ))}
+                </div>}
                 {
                     width > 1060 ?
                         <div className="flex items-center justify-items-start mx-auto w-1/2">

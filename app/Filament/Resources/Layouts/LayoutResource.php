@@ -35,8 +35,12 @@ class LayoutResource extends Resource
     {
         return $schema->columns(1)->components([
             TextInput::make('slug')->label(__('admin.layouts.slug'))->disabled()->dehydrated(false),
-            TextInput::make('link')->label(__('admin.layouts.link'))->maxLength(255)
-                ->regex('~^/(?!/)[^\x5c\s]*$~D'),
+            TextInput::make('link')
+                ->label(fn (Layout $record) => isset(Layout::FOOTER_SOCIALS[$record->slug])
+                    ? __('admin.layouts.social_link') : __('admin.layouts.link'))
+                ->maxLength(255)
+                ->rules(fn (Layout $record) => isset(Layout::FOOTER_SOCIALS[$record->slug])
+                    ? ['url:http,https'] : ['regex:~^/(?!/)[^\x5c\s]*$~D']),
             Tabs::make(__('admin.layouts.translations'))->tabs(
                 Language::getAllEnableLanguages()->map(fn (Language $language) =>
                     Tab::make($language->title)->schema([
@@ -44,7 +48,7 @@ class LayoutResource extends Resource
                             ->label(__('admin.layouts.title'))->required()->maxLength(255),
                     ])
                 )->all()
-            ),
+            )->hidden(fn (Layout $record) => isset(Layout::FOOTER_SOCIALS[$record->slug])),
         ]);
     }
 
@@ -53,7 +57,7 @@ class LayoutResource extends Resource
         return $table->columns([
             TextColumn::make('slug')->label(__('admin.layouts.slug'))->searchable()->sortable(),
             TextColumn::make('translations.title')->label(__('admin.layouts.title'))->listWithLineBreaks()->searchable(),
-            TextColumn::make('link')->label(__('admin.layouts.link')),
+            TextColumn::make('link')->label(__('admin.layouts.link_column')),
         ])->defaultSort('slug')->recordActions([EditAction::make()]);
     }
 

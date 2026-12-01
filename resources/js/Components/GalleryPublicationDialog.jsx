@@ -78,10 +78,10 @@ export default function GalleryPublicationDialog({config, getSnapshot, onClose, 
                         <input name="categoryName" required maxLength={255} />
                         <small>{labels.translation_hint}</small>
                     </label>}
-                    <label className="gallery-form-checkbox">
+                    <label className="gallery-form-checkbox gallery-publication-visibility">
                         <input key={publicationMode} type="checkbox" name="publishToGallery"
                                defaultChecked={replacing ? revision.shared : true} />
-                        {labels.publish_to_gallery}
+                        <span>{labels.publish_to_gallery}</span>
                     </label>
                 </fieldset>
                 {errors.length > 0 && <ul role="alert">{errors.map((message, index) => <li key={index}>{message}</li>)}</ul>}
