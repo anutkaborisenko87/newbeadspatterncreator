@@ -42,6 +42,7 @@ class GalleryPublicationTest extends TestCase
             'owner' => $author->id, 'version' => 9_000_000_000_000_000, 'drawing' => $changed,
             'title' => 'Updated', 'category' => $category->id, 'publicationId' => (string) Str::uuid(),
             'publicationMode' => 'replace',
+            'publishToGallery' => false,
         ];
         $this->putJson(route('editor-draft.saved.update', $draft), $payload)->assertOk();
         $this->assertSame($changed, $draft->fresh()->editorSnapshot()['drawing']);
@@ -51,6 +52,7 @@ class GalleryPublicationTest extends TestCase
         $this->postJson($publish, $payload)->assertOk();
         $this->assertModelMissing($draft);
         $this->assertSame('Updated', $original->fresh()->title);
+        $this->assertFalse((bool) $original->fresh()->shared);
         $this->assertSame('/storage/product-photos/original.jpg', $original->fresh()->photo);
         $this->assertSame($changed['drawnCells'], $original->fresh()->pattern_data['drawnCells']);
 
@@ -58,9 +60,10 @@ class GalleryPublicationTest extends TestCase
         $draft = Pattern::where('published', false)->sole();
         $this->postJson(route('editor-draft.publish', $draft), [
             ...$payload, 'publicationId' => (string) Str::uuid(), 'publicationMode' => 'new', 'title' => 'Copy',
+            'publishToGallery' => true,
         ])->assertOk();
         $this->assertSame('Updated', $original->fresh()->title);
-        $this->assertDatabaseHas('patterns', ['id' => $draft->id, 'published' => true, 'title' => 'Copy']);
+        $this->assertDatabaseHas('patterns', ['id' => $draft->id, 'published' => true, 'shared' => true, 'title' => 'Copy']);
 
         $this->post($open)->assertStatus(303);
         $draft = Pattern::where('published', false)->sole();
@@ -88,7 +91,7 @@ class GalleryPublicationTest extends TestCase
         ];
 
         $this->postJson($url, $payload)->assertUnauthorized();
-        $upload = [...$payload, 'drawing' => json_encode($payload['drawing'])];
+        $upload = [...$payload, 'drawing' => json_encode($payload['drawing']), 'publishToGallery' => '1'];
         $this->actingAs($author)->post($url, [...$upload, 'photo' => UploadedFile::fake()->create('invalid.txt')], ['Accept' => 'application/json'])
             ->assertUnprocessable()->assertJsonValidationErrors('photo');
         $this->post($url, [...$upload, 'photo' => UploadedFile::fake()->image('bracelet.jpg')], ['Accept' => 'application/json'])

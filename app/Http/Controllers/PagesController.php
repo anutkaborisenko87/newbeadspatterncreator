@@ -2,113 +2,52 @@
 
 namespace App\Http\Controllers;
 
-use App\Contracts\Services\PageServiceInterface;
-use App\Models\EditorDraft;
+use App\Contracts\Services\WebPageServiceInterface;
 use App\Models\Pattern;
-use App\Models\PatternCategory;
 use Inertia\Inertia;
-use Inertia\Response;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Inertia\Response as InertiaResponse;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 class PagesController extends Controller
 {
-    public function __construct(private PageServiceInterface $pageService) {}
+    public function __construct(private WebPageServiceInterface $pageService) {}
 
     /**
      * Displays the specified page based on the provided slug.
      *
-     * @param string|false $slug The unique page slug or false for the home page.
-     * @return Response The Inertia response containing the page data.
-     * @throws NotFoundHttpException If the page is not found.
+     * @param mixed $slug The slug of the page to display. If false, the default page is displayed.
+     * @return InertiaResponse|HttpResponse The Inertia response containing the page data or an HTTP response.
      */
-    public function view($slug = false)
+    public function view(mixed $slug = false): InertiaResponse|HttpResponse
     {
-        if ($slug === false) {
-            $slug = 'home';
-        }
-        if (is_string($slug) &&
-            preg_match("/^[a-z0-9\-\/_]+$/i", $slug)
-        ) {
-            return $this->renderPage($slug);
-        }
-        abort(404);
+        return $this->renderPage($this->pageService->getPage($slug, auth()->id()));
     }
 
     /**
-     * Displays the editor page for editing a saved draft pattern.
+     * Displays the editor draft page for the specified pattern.
      *
-     * @param Pattern $pattern The saved draft pattern to be edited.
-     * @return Response The Inertia response containing the editor page data.
-     * @throws NotFoundHttpException If the user is not authorized to edit the saved draft.
+     * @param Pattern $pattern The pattern instance for which to display the editor draft page.
+     * @return InertiaResponse|HttpResponse The Inertia response containing the editor draft page data or an HTTP response.
      */
-    public function editDraft(Pattern $pattern)
+    public function editDraft(Pattern $pattern): InertiaResponse|HttpResponse
     {
-        abort_unless($pattern->canEditSavedDrawing(auth()->id()), 404);
-
-        return $this->renderPage('editor', $pattern);
+        return $this->renderPage($this->pageService->getPage('editor', auth()->id(), $pattern));
     }
 
     /**
-     * Renders the specified page with the provided slug and optional saved draft.
+     * Renders the specified page with the given data.
      *
-     * @param string $slug The unique page slug.
-     * @param Pattern|null $savedDraft An optional saved draft pattern for the editor page.
-     * @return Response The Inertia response containing the page data.
-     * @throws NotFoundHttpException If the page is not found or the user is not authorized to edit the saved draft.
+     * @param array{props: array, private: bool} $page The page data to render.
+     * @return InertiaResponse|HttpResponse The Inertia response containing the rendered page data or an HTTP response.
      */
-    private function renderPage(string $slug, ?Pattern $savedDraft = null)
+    private function renderPage(array $page): InertiaResponse|HttpResponse
     {
-        $data = $this->pageService->getPageData($slug);
-        abort_if($data === null, 404);
-        $props = $data->toArray();
+        $response = Inertia::render('Page', $page['props']);
 
-        $editor = in_array('editor_page_section', array_column($data->sections, 'slug'), true);
-        $privateCopy = $savedDraft?->isPrivateCopy() ?? false;
-        if ($editor && !$privateCopy) {
-            $props['galleryPublication'] = ['labels' => __('main.gallery_publication')];
-        }
-        if ($editor && auth()->check()) {
-            if ($privateCopy) {
-                $props['editorPrivateCopy'] = [
-                    ...__('main.private_copy_editor'),
-                    'returnUrl' => route('gallery.mine', absolute: false),
-                ];
-            } else {
-                $props['galleryPublication'] += [
-                    'url' => route('editor-draft.publish', $savedDraft ? ['pattern' => $savedDraft] : [], absolute: false),
-                    'categories' => PatternCategory::with('translate')->get()
-                        ->filter(fn ($category) => $category->translate)
-                        ->map(fn ($category) => ['id' => $category->id, 'title' => $category->translate->title])
-                        ->sortBy('title')->values(),
-                ];
-            }
-
-            if ($savedDraft) {
-                $original = !$privateCopy && isset($savedDraft->pattern_data['revisionOf'])
-                    ? Pattern::find($savedDraft->pattern_data['revisionOf']) : null;
-                if ($original?->canRevise(auth()->id())) {
-                    $props['galleryPublication']['revision'] = [
-                        'title' => $original->title,
-                        'description' => $original->description,
-                        'category' => $original->category()->first()?->getKey(),
-                        'discardUrl' => route('editor-draft.destroy', ['pattern' => $savedDraft, 'returnToEditor' => 1], absolute: false),
-                    ];
-                }
-                $props['editorDraft'] = $savedDraft->editorSnapshot();
-                $props['editorDraftUrl'] = route('editor-draft.saved.update', ['pattern' => $savedDraft], absolute: false);
-                $props['editorSavedDraftId'] = $savedDraft->getKey();
-                if (!$privateCopy) {
-                    $props['editorWorkingDraftUrl'] = route('editor-draft.update', absolute: false);
-                }
-            } else {
-                $props['editorDraft'] = EditorDraft::find(auth()->id())?->snapshot();
-                $props['editorDraftUrl'] = route('editor-draft.update', absolute: false);
-            }
-
-            return Inertia::render('Page', $props)->toResponse(request())
-                ->header('Cache-Control', 'private, no-store');
+        if ($page['private']) {
+            return $response->toResponse(request())->header('Cache-Control', 'private, no-store');
         }
 
-        return Inertia::render('Page', $props);
+        return $response;
     }
 }

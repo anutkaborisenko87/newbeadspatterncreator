@@ -7,6 +7,8 @@ export default function GalleryPublicationDialog({config, getSnapshot, onClose, 
     const {labels, categories, url, revision} = config;
     const publicationId = useRef(null);
     const [category, setCategory] = useState(revision?.category ?? '');
+    const [publicationMode, setPublicationMode] = useState(revision ? 'replace' : '');
+    const replacing = publicationMode === 'replace';
     const [saving, setSaving] = useState(false);
     const [errors, setErrors] = useState([]);
 
@@ -26,6 +28,7 @@ export default function GalleryPublicationDialog({config, getSnapshot, onClose, 
                 category,
                 ...(revision ? {publicationMode: form.get('publicationMode')} : {}),
                 ...(category === 'new' ? {categoryName: form.get('categoryName')} : {}),
+                publishToGallery: form.get('publishToGallery') === 'on',
             };
             const photo = form.get('photo');
             let body = payload;
@@ -33,7 +36,10 @@ export default function GalleryPublicationDialog({config, getSnapshot, onClose, 
                 body = new FormData();
                 body.append('photo', photo);
                 for (const [key, value] of Object.entries(payload)) {
-                    if (value != null) body.append(key, key === 'drawing' ? JSON.stringify(value) : value);
+                    if (value != null) {
+                        const field = key === 'drawing' ? JSON.stringify(value) : value;
+                        body.append(key, typeof field === 'boolean' ? Number(field) : field);
+                    }
                 }
             }
             const {data} = await axios.post(url, body, {headers: {Accept: 'application/json'}});
@@ -48,12 +54,12 @@ export default function GalleryPublicationDialog({config, getSnapshot, onClose, 
     }
 
     return (
-        <Modal open title={labels.heading} onClose={onClose} closeDisabled={saving} closeLabel={labels.cancel}>
+        <Modal open title={replacing ? labels.save_changes : labels.heading} onClose={onClose} closeDisabled={saving} closeLabel={labels.cancel}>
             <form className="gallery-publication-form" onSubmit={submit}>
                 <fieldset disabled={saving}>
                     {revision && <label>{labels.revision_destination}
-                        <select name="publicationMode" required defaultValue="">
-                            <option value="" disabled>{labels.revision_destination}</option>
+                        <select name="publicationMode" required value={publicationMode}
+                                onChange={event => setPublicationMode(event.target.value)}>
                             <option value="replace">{labels.replace}</option>
                             <option value="new">{labels.publish_new}</option>
                         </select>
@@ -72,11 +78,18 @@ export default function GalleryPublicationDialog({config, getSnapshot, onClose, 
                         <input name="categoryName" required maxLength={255} />
                         <small>{labels.translation_hint}</small>
                     </label>}
+                    <label className="gallery-form-checkbox">
+                        <input key={publicationMode} type="checkbox" name="publishToGallery"
+                               defaultChecked={replacing ? revision.shared : true} />
+                        {labels.publish_to_gallery}
+                    </label>
                 </fieldset>
                 {errors.length > 0 && <ul role="alert">{errors.map((message, index) => <li key={index}>{message}</li>)}</ul>}
                 <div className="gallery-publication-actions">
                     <button type="button" onClick={onClose} disabled={saving}>{labels.cancel}</button>
-                    <button type="submit" disabled={saving}>{saving ? labels.saving : labels.publish}</button>
+                    <button type="submit" disabled={saving}>
+                        {replacing ? (saving ? labels.saving_changes : labels.save_changes) : (saving ? labels.saving : labels.publish)}
+                    </button>
                 </div>
             </form>
         </Modal>
