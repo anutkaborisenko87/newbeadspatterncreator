@@ -94,6 +94,8 @@ return [
         'cancel' => 'Cancel',
         'publish' => 'Publish',
         'saving' => 'Publishing…',
+        'save_changes' => 'Save changes',
+        'saving_changes' => 'Saving changes…',
         'error' => 'Could not publish the pattern. Try again.',
         'empty' => 'Add at least one bead before publishing.',
     ],

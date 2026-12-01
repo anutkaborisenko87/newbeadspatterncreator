@@ -119,7 +119,7 @@ function Discussion({pattern, feedUrl, initialComments, diagramUrl, labels, sock
     }
     const [reportEntry, setReportEntry] = useState(null);
     const [reportSent, setReportSent] = useState(false);
-    const {user, galleryCardLabels} = usePage().props;
+    const {user, galleryCardLabels, publicationEditLabel} = usePage().props;
     const dispatch = useDispatch();
     const [comments, setComments] = useState(initialComments);
     const [draft, setDraft] = useState('');
@@ -254,6 +254,11 @@ function Discussion({pattern, feedUrl, initialComments, diagramUrl, labels, sock
                     <PatternLikes likes={pattern.likes} color="currentColor"/>
                     <PatternDownloads item={pattern} color="currentColor"/>
                     <CopyPattern url={pattern.copyUrl} label={labels.copy} color="currentColor"/>
+                    {pattern.editPublishedUrl && <Link href={pattern.editPublishedUrl} method="post" as="button"
+                        className="discussion-edit">
+                        <Icon name="edit" color="currentColor" size={22} aria-hidden="true"/>
+                        {publicationEditLabel}
+                    </Link>}
                     <Link href={pattern.author.url}><Icon name="person_location" color="currentColor" size={22}/>{pattern.author.name}</Link>
                 </div>
             </div>

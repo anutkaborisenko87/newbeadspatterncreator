@@ -60,7 +60,7 @@ export default function PatternDownloadDialog({format, settings, legacyUrl, onCl
             <form className="gallery-publication-form pattern-download-form" onSubmit={submit}>
                 <p>{settings ? labels.layout : labels.image_only}</p>
                 {settings && <fieldset disabled={preparing}>
-                    <label className="pattern-download-checkbox">
+                    <label className="gallery-form-checkbox">
                         <input type="checkbox" checked={includeDictation} autoFocus
                                onChange={(event) => setIncludeDictation(event.target.checked)}/>
                         {labels.include_dictation}

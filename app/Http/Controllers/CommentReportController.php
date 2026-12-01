@@ -16,6 +16,15 @@ class CommentReportController extends Controller
 {
     public function __construct(private CommentReportServiceInterface
                                 $reports) {}
+
+    /**
+     * Stores a new comment report for the specified pattern and comment.
+     *
+     * @param StoreCommentReportRequest $request The HTTP request instance containing user information and input data.
+     * @param Pattern $pattern The pattern instance associated with the comment being reported.
+     * @param int $commentId The identifier of the comment being reported.
+     * @return JsonResponse A JSON response indicating successful creation of the comment report.
+     */
     public function store(StoreCommentReportRequest $request, Pattern $pattern, int $commentId): JsonResponse
     {
         $this->reports->create($request->user(), $pattern, $commentId,
@@ -24,6 +33,14 @@ class CommentReportController extends Controller
         return response()->json([], 201);
     }
 
+    /**
+     * Retrieves the evidence file for a specific comment report.
+     *
+     * @param Request $request The HTTP request instance containing user information.
+     * @param CommentReport $report The comment report instance for which to retrieve evidence.
+     * @param int $index The index of the evidence file to retrieve.
+     * @return StreamedResponse A streamed response containing the evidence file.
+     */
     public function evidence(Request $request, CommentReport $report, int $index): StreamedResponse
     {
         abort_unless($request->user()->is_admin, 403);
