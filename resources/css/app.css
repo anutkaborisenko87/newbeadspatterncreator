@@ -1143,6 +1143,103 @@ button.pattern-likes:hover, button.pattern-likes:focus-visible {
     overflow-x: auto;
 }
 
+.editor-layered-grid {
+    position: relative;
+}
+
+.editor-layered-grid canvas {
+    position: relative;
+    display: block;
+}
+
+.editor-image-underlay {
+    position: absolute;
+    overflow: hidden;
+    pointer-events: none;
+    opacity: 0.5;
+}
+
+.editor-image-underlay img {
+    position: absolute;
+    max-width: none;
+}
+
+.editor-image-controls {
+    margin: 0 1rem 1rem;
+    padding: 0.6rem 0.85rem;
+    border: 1px solid #c2d3f2;
+    border-radius: 0.65rem;
+    background: #e5edfc;
+    color: #031945;
+}
+
+.editor-image-controls summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.editor-image-controls fieldset {
+    display: grid;
+    gap: 0.75rem;
+    min-width: 0;
+    margin: 0.65rem 0 0;
+    padding: 0;
+    border: 0;
+}
+
+.editor-image-controls label {
+    display: grid;
+    gap: 0.3rem;
+    min-width: 0;
+}
+
+.editor-image-controls input[type="file"] {
+    max-width: 100%;
+}
+
+.editor-image-adjustments {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+    gap: 0.75rem;
+}
+
+.editor-image-adjustments input {
+    width: 100%;
+    margin: 0;
+    accent-color: #1f51bd;
+}
+
+.editor-image-controls .editor-image-visibility,
+.editor-image-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.editor-image-actions button {
+    padding: 0.4rem 0.75rem;
+    border: 1px solid #aabde5;
+    border-radius: 0.45rem;
+    background: white;
+    color: inherit;
+    cursor: pointer;
+}
+
+.editor-image-actions button:first-child {
+    background: #1f51bd;
+    color: white;
+}
+
+.editor-image-actions button:disabled {
+    opacity: 0.55;
+    cursor: default;
+}
+
+.editor-image-controls [role="alert"] {
+    color: #9b2029;
+}
+
 .shared-modal-overlay {
     position: fixed;
     inset: 0;

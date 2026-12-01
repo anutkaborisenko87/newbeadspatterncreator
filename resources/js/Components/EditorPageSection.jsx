@@ -13,6 +13,7 @@ import {openCloseModal} from "@/store/modalSlice.js";
 import {useLayoutEffect, useRef, useState} from "react";
 import {getDrawing, startEditorDraft} from '../utils/editorDraft.js';
 import {captureDraftPreview} from '../utils/captureDraftPreview.js';
+import {EditorImageUnderlay, useImageUnderlay} from './EditorImageUnderlay.jsx';
 
 const EditorWorkspace = ({data, onNewDraft, onPublish, onDiscard, onSaveCopy, archiving, archiveError, canvasVersion = 0, workspaceRef}) => {
     const dispatch = useDispatch();
@@ -20,6 +21,7 @@ const EditorWorkspace = ({data, onNewDraft, onPublish, onDiscard, onSaveCopy, ar
     const {showBeadPreview, offsetDirection, showDictation, bottomUp, leftToRight} = useSelector((state) => state.grid.view);
     const dictation = useBeadDictation(bead_dictation, showDictation, bottomUp, leftToRight);
     const clipboardRef = useRef(null);
+    const reference = useImageUnderlay(canvasVersion);
     const {mode} = useSelector((state) => state.themeMode);
     let color = '';
     switch (mode) {
@@ -146,10 +148,11 @@ const EditorWorkspace = ({data, onNewDraft, onPublish, onDiscard, onSaveCopy, ar
                     />
                 </div>
             </div>
+            <EditorImageUnderlay key={canvasVersion} reference={reference} disabled={archiving} />
             <div className="editor-workspace" ref={workspaceRef}>
                 <div className="editor-canvases" inert={archiving ? '' : undefined}>
                     <div className="flex w-max items-start gap-[1em]" key={canvasVersion}>
-                        <CanvasGrid clipboardRef={clipboardRef} />
+                        <CanvasGrid clipboardRef={clipboardRef} underlay={reference.underlay?.visible ? reference.underlay : null} />
                         {showBeadPreview && <CanvasGrid offsetDirection={offsetDirection} clipboardRef={clipboardRef} />}
                     </div>
                 </div>
