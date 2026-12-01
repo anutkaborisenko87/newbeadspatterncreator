@@ -10,4 +10,10 @@ use Illuminate\Database\Eloquent\Model;
 class Layout extends Model
 {
     use Translate;
+
+    public const FOOTER_SOCIALS = [
+        'footer_telegram' => 'telegram',
+        'footer_facebook' => 'facebook',
+        'footer_instagram' => 'instagram',
+    ];
 }

@@ -4,10 +4,11 @@ namespace App\Http\Middleware;
 
 use App\Models\Language;
 use App\Models\Layout;
-use App\Models\Layouts;
 use App\Models\Page;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -40,17 +41,17 @@ class HandleInertiaRequests extends Middleware
         }) : [];
         $navMenu = Schema::hasTable('languages') ? Page::getNavbarMenu() : [];
         $user = !is_null(auth()->user()) ? auth()->user() : null;
-       $layouts =  Schema::hasTable('languages') ? Layout::with('translate')->get() : [];
-        if (!empty($layouts)) {
-            $layouts = $layouts->mapWithKeys(function ($item) {
-                $data['title'] = $item->translate->title;
-                if (!is_null($item->link)) {
-                    $data['link'] = $item->link;
-                }
-                return [$item->slug => $data];
-
-            });
-        }
+        $layouts = Schema::hasTable('layouts') ? Layout::all() : new Collection;
+        [$socials, $layouts] = $layouts->partition(fn (Layout $layout) => isset(Layout::FOOTER_SOCIALS[$layout->slug]));
+        $socialLinks = $socials->filter(fn (Layout $layout) => Str::isUrl($layout->link, ['http', 'https']))
+            ->mapWithKeys(fn (Layout $layout) => [Layout::FOOTER_SOCIALS[$layout->slug] => $layout->link]);
+        $layoutProps = $layouts->load('translate')->mapWithKeys(function (Layout $item) {
+            $data = ['title' => $item->translate->title];
+            if ($item->link !== null) {
+                $data['link'] = $item->link;
+            }
+            return [$item->slug => $data];
+        });
 
         $result = array_merge(parent::share($request), [
             'flash' => [
@@ -92,11 +93,12 @@ class HandleInertiaRequests extends Middleware
             'editor_draft_archive_error' => fn () => __('main.editor_draft_archive_error'),
             'current_lang' => !empty($currentLang) ? array_values($currentLang)[0] : [],
             'nav_menu' => $navMenu,
+            'footerSocialLinks' => $socialLinks->all(),
             'routes' => [
                 'logoLink' => !is_null($user) && $user?->is_admin ? route('filament.adminpannel.pages.dashboard') : '/',
                 'myGallery' => $user ? route('gallery.mine', absolute: false) : null,
             ],
-        ], !empty($layouts) ? $layouts->toArray() : []);
+        ], $layoutProps->all());
 
         return $result;
     }

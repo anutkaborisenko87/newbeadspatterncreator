@@ -6,6 +6,8 @@ return [
         'plural' => 'Layouts',
         'slug' => 'Key',
         'link' => 'Internal link',
+        'link_column' => 'Link',
+        'social_link' => 'Social media URL',
         'title' => 'Text',
         'translations' => 'Translations',
     ],
