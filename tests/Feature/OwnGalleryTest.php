@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Contracts\Services\PageServiceInterface;
 use App\DTO\PageDataDTO;
+use App\DTO\PatternGalleryDTO;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\LocaleMiddleware;
 use App\Models\Pattern;
@@ -20,6 +21,29 @@ class OwnGalleryTest extends TestCase
     {
         parent::setUp();
         $this->withoutMiddleware([HandleInertiaRequests::class, LocaleMiddleware::class]);
+    }
+
+    public function test_only_eligible_saved_patterns_offer_publication_controls(): void
+    {
+        $owner = User::factory()->create(['login' => 'publication-owner']);
+        $source = Pattern::create(['user_id' => $owner->id, 'published' => true, 'title' => 'Original']);
+        $blocked = Pattern::create([
+            'user_id' => $owner->id, 'published' => true, 'publication_blocked' => true, 'title' => 'Blocked',
+        ]);
+        $copy = Pattern::create(['user_id' => $owner->id, 'title' => 'Private copy']);
+        $copy->forceFill(['copied_from_id' => $source->id])->save();
+        $draft = Pattern::create(['user_id' => $owner->id, 'title' => 'Draft']);
+        $this->actingAs($owner);
+
+        foreach ([$blocked, $copy, $draft] as $pattern) {
+            $this->assertNull(PatternGalleryDTO::fromModel($pattern, ownGallery: true)->publishUrl);
+            $this->putJson(route('gallery.mine.publish', $pattern), ['subscribersOnly' => true])->assertForbidden();
+        }
+
+        $this->assertNotNull(PatternGalleryDTO::fromModel($source, ownGallery: true)->publishUrl);
+        $this->put(route('gallery.mine.publish', $source), ['subscribersOnly' => true])->assertRedirect();
+        $this->assertTrue((bool) $source->fresh()->subscribers_only);
+        $this->assertNull(PatternGalleryDTO::fromModel($source->fresh(), ownGallery: true)->publishUrl);
     }
 
     public function test_private_gallery_filters_and_paginates_only_the_owners_publications(): void

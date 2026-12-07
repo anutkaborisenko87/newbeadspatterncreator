@@ -27,7 +27,7 @@ class PatternLikeController extends Controller
         $viewer = $request->user()->getKey();
 
         DB::transaction(function () use ($request, $pattern, $viewer) {
-            $pattern = Pattern::query()->publiclyShared()->lockForUpdate()->findOrFail($pattern->getKey());
+            $pattern = Pattern::query()->publiclyShared()->forAudience($viewer)->lockForUpdate()->findOrFail($pattern->getKey());
             abort_if((int) $pattern->user_id === $viewer, 403);
 
             if ($request->boolean('liked')) {

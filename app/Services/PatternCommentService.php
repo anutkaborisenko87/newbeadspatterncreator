@@ -28,8 +28,9 @@ class PatternCommentService implements PatternCommentServiceInterface
             'blockedCommenters' => fn () => $moderator ? $pattern->blockedCommenters()->orderBy('login')->get(['users.id', 'login'])->makeHidden('pivot') : [],
             'commentingBlocked' => fn () => $viewerId !== null && $pattern->blockedCommenters()->whereKey($viewerId)->exists(),
             'reportLabels' => __('reports'),
-            'feedUrl' => route('patterns.comments.feed', $encodedId, absolute: false),
-            'socketKey' => config('broadcasting.connections.reverb.key'),
+            'feedUrl' => route($pattern->subscribers_only ? 'patterns.comments.web-feed' : 'patterns.comments.feed', $encodedId, absolute: false),
+            'pollComments' => (bool) $pattern->subscribers_only,
+            'socketKey' => $pattern->subscribers_only ? null : config('broadcasting.connections.reverb.key'),
             'channel' => 'patterns.'.$encodedId.'.comments',
             'diagramUrl' => $pattern->hasEditorDrawing() ? route('patterns.comments.diagram', $encodedId, absolute: false) : null,
             'labels' => [...__('main.discussion'), 'copy' => __('main.author_gallery.copy')],
@@ -66,7 +67,7 @@ class PatternCommentService implements PatternCommentServiceInterface
     {
         abort_unless($pattern->isPubliclyShared(), 404);
         $comment = DB::transaction(function () use ($pattern, $user, $input) {
-            Pattern::query()->publiclyShared()->select('id')->lockForUpdate()->findOrFail($pattern->id);
+            Pattern::query()->publiclyShared()->forAudience(auth()->id())->select('id')->lockForUpdate()->findOrFail($pattern->id);
             $this->ensureCanComment($pattern, $user);
             $parent = $input['parent_id'] ?? null;
             if ($parent !== null && !$pattern->comments()->where('approved', true)->whereKey($parent)->exists()) {
@@ -92,7 +93,7 @@ class PatternCommentService implements PatternCommentServiceInterface
     {
         $comment = DB::transaction(function () use ($user, $pattern, $commentId, $text) {
             // Reply creation takes the same lock before inserting a child.
-            Pattern::query()->publiclyShared()->select('id')->lockForUpdate()->findOrFail($pattern->id);
+            Pattern::query()->publiclyShared()->forAudience(auth()->id())->select('id')->lockForUpdate()->findOrFail($pattern->id);
             $comment = $this->ownedComment($user, $pattern, $commentId);
             $this->ensureCanComment($pattern, $user);
             if ($comment->replies()->exists()) {
@@ -126,7 +127,7 @@ class PatternCommentService implements PatternCommentServiceInterface
         abort_unless((int) $pattern->user_id === (int) $moderator->id, 403);
         abort_if($user->is($moderator), 403);
         DB::transaction(function () use ($blocked, $pattern, $user) {
-            Pattern::query()->publiclyShared()->lockForUpdate()->findOrFail($pattern->id);
+            Pattern::query()->publiclyShared()->forAudience(auth()->id())->lockForUpdate()->findOrFail($pattern->id);
             if ($blocked) {
                 $pattern->blockedCommenters()->syncWithoutDetaching([$user->id]);
             } else {
@@ -150,6 +151,10 @@ class PatternCommentService implements PatternCommentServiceInterface
 
     private function notify(Pattern $pattern, string $event, array $payload = []): void
     {
+        if (Pattern::whereKey($pattern->id)->where('subscribers_only', true)->exists()) {
+            return;
+        }
+
         // A delivery failure must not turn a committed comment into a failed submission.
         rescue(fn () => Broadcast::connection()->broadcast(
             ['patterns.'.encodeModelId($pattern->id).'.comments'], $event, $payload

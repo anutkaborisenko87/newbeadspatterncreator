@@ -13,6 +13,7 @@ const Navbar = () => {
         if (url === '' && href === '/') {
             return true;
         }
+        if (href === '/blog' && url.startsWith('/blog/')) return true;
         if ((authorGallery || url.startsWith('/gallery/')) && href === '/gallery') {
             return true;
         }
@@ -45,7 +46,7 @@ const Navbar = () => {
                 <ul className="flex w-5/6 mx-auto my-0 justify-between relative">
                     {width > 900 ? (
                         nav_menu.map((item) =>
-                            renderNavLink(item, `w-1/${nav_menu.length}`)
+                            renderNavLink(item, 'min-w-0 flex-1 items-center')
                         )
                     ) : (
                         <>

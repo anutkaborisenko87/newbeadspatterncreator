@@ -43,7 +43,7 @@ class PatternCommentController extends Controller
     {
         $image = $this->comments->diagram($discussionPattern, $exporter);
 
-        return response()->stream(fn () => imagepng($image), 200, ['Content-Type' => 'image/png']);
+        return response()->stream(fn () => imagepng($image), 200, ['Content-Type' => 'image/png', 'Cache-Control' => 'private, no-store']);
     }
 
     /**

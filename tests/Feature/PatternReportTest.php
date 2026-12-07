@@ -9,6 +9,7 @@ use App\Models\PatternCategory;
 use App\Models\PatternReport;
 use App\Models\User;
 use App\Notifications\PatternReportSubmitted;
+use App\Notifications\PatternReportReviewed;
 use App\Services\PatternReportService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -35,14 +36,20 @@ class PatternReportTest extends TestCase
         $draft = Pattern::where('published', false)->sole();
         $this->actingAs($reader)->postJson($url, ['topic' => 'invalid'])->assertJsonValidationErrors(['topic', 'message']);
         $this->postJson($url, $payload)->assertCreated();
-        $this->postJson($url, $payload)->assertCreated();
+        $this->postJson($url, $payload)->assertUnprocessable()->assertJsonValidationErrors('topic');
         $report = PatternReport::sole();
         $this->assertSame($drawing, $report->drawing);
         Notification::assertSentTo($author, PatternReportSubmitted::class);
         Notification::assertSentTo($reader, PatternReportSubmitted::class);
         Notification::assertCount(2);
         $this->get(route('pattern-reports.preview', $report))->assertForbidden();
-        app(PatternReportService::class)->review($report, 'upheld', true);
+        app(PatternReportService::class)->review($report, 'upheld', 'The design copies another work', true);
+        $this->assertSame('The design copies another work', $report->fresh()->decision);
+        foreach ([$author, $reader] as $recipient) {
+            Notification::assertSentTo($recipient, PatternReportReviewed::class, fn (PatternReportReviewed $mail) =>
+                in_array(__('reports.statuses.upheld'), $mail->toMail($recipient)->introLines, true)
+                && in_array('The design copies another work', $mail->toMail($recipient)->introLines, true));
+        }
         $this->assertFalse($pattern->fresh()->isPubliclyShared());
         $this->postJson($url, $payload)->assertNotFound();
         $this->assertTrue($pattern->fresh()->isInPersonalGalleryOf($author->id));

@@ -55,7 +55,7 @@ class PatternService implements PatternServiceInterface
     public function getTopRatedPreviews(): array
     {
         return $this->model::query()
-            ->where('published', true)->publiclyShared()
+            ->where('published', true)->publiclyShared()->forAudience(null)
             ->where(fn ($query) => $query->whereNotNull('pattern_data->galleryPublicationId')
                 ->orWhere(fn ($query) => $query->whereNotNull('preview_image')->where('preview_image', '!=', '')))
             ->withCount('likes')->orderByDesc('likes_count')->orderByDesc('id')
@@ -73,7 +73,7 @@ class PatternService implements PatternServiceInterface
     public function getFilteredPatternsForCommonGallery(): array
     {
         $patterns = $this->model::query()
-            ->publiclyShared()
+            ->publiclyShared()->forAudience(auth()->id())
             ->with('user:id,login', 'likes', 'comments');
         return self::getPatternsList($patterns, 'page', PatternsSortBy::class);
     }
@@ -85,7 +85,7 @@ class PatternService implements PatternServiceInterface
     {
         $decodedUserId = decodeModelId($userId);
         if (!$decodedUserId) throw new NotFoundHttpException(__('main.wrong_user_id'));
-        $patterns = $this->model::query()->publiclyShared()->where('user_id', $decodedUserId)
+        $patterns = $this->model::query()->publiclyShared()->forAudience(auth()->id())->where('user_id', $decodedUserId)
             ->with('user:id,login', 'likes', 'comments');
         return self::getPatternsList($patterns, 'page', PatternsSortBy::class, includeCopyAction: true);
     }
@@ -122,7 +122,7 @@ class PatternService implements PatternServiceInterface
      */
     public function getLikedPatterns(int $authUserId, bool $standalone = false): array
     {
-        $patterns = $this->model::query()->publiclyShared()
+        $patterns = $this->model::query()->publiclyShared()->forAudience(auth()->id())
             ->whereHas('likes', fn ($query) => $query->where('user_id', $authUserId))
             ->with('user:id,login', 'likes', 'comments');
 

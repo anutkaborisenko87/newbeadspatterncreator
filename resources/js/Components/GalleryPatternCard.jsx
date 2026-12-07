@@ -21,7 +21,8 @@ export default function GalleryPatternCard({item, labels, color, authorGallery, 
     const [deleting, setDeleting] = useState(false);
     const [reportOpen, setReportOpen] = useState(false);
     const [sent, setSent] = useState(false);
-    const {reportLabels} = usePage().props.galleryCardLabels;
+    const {galleryCardLabels: {reportLabels}, blogLabels} = usePage().props;
+    const [audience, setAudience] = useState('');
     const editUrl = item.editPrivateCopyUrl ?? item.editPublishedUrl;
     const editLabel = item.editPrivateCopyUrl ? labels.edit_private_copy : labels.edit;
 
@@ -62,14 +63,24 @@ export default function GalleryPatternCard({item, labels, color, authorGallery, 
                         }}>
                         <Icon name="hide_password" size={22} color="currentColor" aria-hidden="true"/>
                     </button>}
-                    {item.publishUrl && <button className="gallery-title-action" type="button" disabled={deleting}
-                        title={reportLabels.withoutdraw} aria-label={reportLabels.withoutdraw} onClick={() => {
-                            if (window.confirm(reportLabels.confirm_withoutdraw)) router.get(item.publishUrl, {
-                                preserveScroll: true, onStart: () => setDeleting(true), onFinish: () => setDeleting(false),
-                            });
-                        }}>
-                        <Icon name="see_password" size={22} color="currentColor" aria-hidden="true"/>
-                    </button>}
+                    {item.publishUrl && !publicGallery && <form className="gallery-republish-form" onSubmit={event => {
+                        event.preventDefault();
+                        if (!audience || deleting) return;
+                        router.put(item.publishUrl, {subscribersOnly: audience === 'followers'}, {
+                            preserveScroll: true, onStart: () => setDeleting(true), onFinish: () => setDeleting(false),
+                        });
+                    }}>
+                        <select className="select-galery-component" required disabled={deleting}
+                                aria-label={blogLabels.audience} value={audience} onChange={event => setAudience(event.target.value)}>
+                            <option value="" disabled>{blogLabels.choose}</option>
+                            <option value="public">{blogLabels.public}</option>
+                            <option value="followers">{blogLabels.followers}</option>
+                        </select>
+                        <button className="gallery-title-action" type="submit" disabled={!audience || deleting}
+                                title={blogLabels.publish_pattern} aria-label={blogLabels.publish_pattern}>
+                            <Icon name="see_password" size={22} color="currentColor" aria-hidden="true"/>
+                        </button>
+                    </form>}
                     {authorGallery && copyAction}
                 </div>
                 {item.description && <p>{item.description}</p>}

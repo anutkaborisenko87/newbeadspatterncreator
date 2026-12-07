@@ -165,6 +165,7 @@ class EditorDraftService implements EditorDraftServiceInterface
             'category' => $createCategory ? ['required', Rule::in(['new'])] : ['required', 'integer', Rule::exists('pattern_categories', 'id')],
             'publicationMode' => ['sometimes', Rule::in(['new', 'replace'])],
             'publishToGallery' => ['sometimes', 'boolean'],
+            'subscribersOnly' => ['sometimes', 'boolean'],
         ];
         if ($createCategory) {
             $rules['categoryName'] = ['bail', 'required', 'string', 'max:255', function ($attribute, $value, $fail) {
@@ -225,11 +226,13 @@ class EditorDraftService implements EditorDraftServiceInterface
                 $categoryId = $fields['category'];
             }
 
+            $subscribersOnly = $fields['subscribersOnly'] ?? ($replace && $publication->subscribers_only);
             if (isset($fields['photo'])) {
-                $path = $fields['photo']->store('product-photos', 'public');
+                $disk = $subscribersOnly ? 'local' : 'public';
+                $path = $fields['photo']->store('product-photos', $disk);
                 abort_if($path === false, 500);
-                DB::afterRollBack(fn () => Storage::disk('public')->delete($path));
-                $publication->photo = '/storage/'.$path;
+                DB::afterRollBack(fn () => Storage::disk($disk)->delete($path));
+                $publication->photo = ($subscribersOnly ? 'private:' : '/storage/').$path;
             }
             $publication->fill([
                 'user_id' => $userId,
@@ -237,6 +240,7 @@ class EditorDraftService implements EditorDraftServiceInterface
                 'description' => $fields['description'] ?? null,
                 'published' => true,
                 'shared' => $fields['publishToGallery'] ?? ($replace && $publication->shared),
+                'subscribers_only' => $subscribersOnly,
                 'pattern_data' => [
                     ...$snapshot['drawing'],
                     'galleryPublicationId' => $fields['publicationId'],
@@ -274,7 +278,7 @@ class EditorDraftService implements EditorDraftServiceInterface
      */
     public function publishedPreview(Pattern $pattern, ?string $format = null): array
     {
-        abort_unless($pattern->isPubliclyShared() && $pattern->hasEditorDrawing(), 404);
+        abort_unless($pattern->isPubliclyShared() && $pattern->audienceAllows(auth()->id()) && $pattern->hasEditorDrawing(), 404);
         if ($format === null) {
             abort_unless($pattern->published && isset($pattern->pattern_data['galleryPublicationId']), 404);
         }

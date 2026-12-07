@@ -36,7 +36,7 @@ class ProfileService implements ProfileServiceInterface
         $newSectionsArray[] = $this->pageSectionsService->getProfileTitleSection();
         $newSectionsArray[] = $this->pageSectionsService->getProfileUserSection(Auth::user());
         $patternReports = PatternReport::where('reporter_id', Auth::id())->orWhere('author_id', Auth::id())
-            ->with(['pattern' => fn ($query) => $query->publiclyShared()->select('id')])
+            ->with(['pattern' => fn ($query) => $query->publiclyShared()->forAudience(auth()->id())->select('id')])
             ->latest('id')->simplePaginate(5, ['id', 'pattern_id', 'title', 'topic', 'status', 'reporter_id'], 'pattern_reports_page')
             ->withQueryString()->fragment('pattern-reports')
             ->through(fn (PatternReport $report) => [

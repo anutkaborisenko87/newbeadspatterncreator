@@ -127,8 +127,11 @@ class PatternDiscussionTest extends TestCase
         $this->actingAs($admin)->get($evidence)->assertOk();
         $report->review('upheld', 'Reviewed by moderator');
         $this->assertSame('Reviewed by moderator', $report->fresh()->decision);
-        Notification::assertSentTo($owner, CommentReportReviewed::class);
-        Notification::assertNotSentTo($reader, CommentReportReviewed::class);
+        foreach ([$owner, $reader] as $recipient) {
+            Notification::assertSentTo($recipient, CommentReportReviewed::class, fn (CommentReportReviewed $mail) =>
+                in_array(__('reports.statuses.upheld'), $mail->toMail($recipient)->introLines, true)
+                && in_array('Reviewed by moderator', $mail->toMail($recipient)->introLines, true));
+        }
     }
 
     public function test_only_owner_can_block_a_reader_in_one_discussion_and_restore_access(): void

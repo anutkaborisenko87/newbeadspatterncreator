@@ -102,7 +102,7 @@ function refreshPermissions() {
     router.reload({only: ['commentingBlocked', 'blockedCommenters']});
 }
 
-function Discussion({pattern, feedUrl, initialComments, diagramUrl, labels, socketKey, channel, moderator, reportLabels, blockedCommenters, commentingBlocked}) {
+function Discussion({pattern, feedUrl, initialComments, diagramUrl, labels, socketKey, pollComments, channel, moderator, reportLabels, blockedCommenters, commentingBlocked}) {
     const [updatingBlock, setUpdatingBlock] = useState(false);
     const [blockError, setBlockError] = useState('');
     async function setBlock(id, blocked) {
@@ -160,6 +160,25 @@ function Discussion({pattern, feedUrl, initialComments, diagramUrl, labels, sock
 
     useEffect(() => {
         const controller = new AbortController();
+        if (pollComments) {
+            let timer;
+            async function poll() {
+                try {
+                    const {data} = await axios.get(feedUrl, {signal: controller.signal});
+                    setComments(data.comments);
+                    setSyncError(false);
+                } catch {
+                    if (controller.signal.aborted) return;
+                    setSyncError(true);
+                }
+                if (!controller.signal.aborted) timer = setTimeout(poll, 10000);
+            }
+            timer = setTimeout(poll, 10000);
+            return () => {
+                controller.abort();
+                clearTimeout(timer);
+            };
+        }
         if (!socketKey) {
             setSyncError(true);
             return;
@@ -214,7 +233,7 @@ function Discussion({pattern, feedUrl, initialComments, diagramUrl, labels, sock
             socket.connection.unbind('state_change', connectionChanged);
             socket.disconnect();
         };
-    }, [feedUrl, socketKey, channel, user?.id]);
+    }, [feedUrl, socketKey, pollComments, channel, user?.id]);
 
     async function submit(event) {
         event.preventDefault();
@@ -255,9 +274,8 @@ function Discussion({pattern, feedUrl, initialComments, diagramUrl, labels, sock
                     <PatternDownloads item={pattern} color="currentColor"/>
                     <CopyPattern url={pattern.copyUrl} label={labels.copy} color="currentColor"/>
                     {pattern.editPublishedUrl && <Link href={pattern.editPublishedUrl} method="post" as="button"
-                        className="discussion-edit">
+                        className="gallery-title-action" title={publicationEditLabel} aria-label={publicationEditLabel}>
                         <Icon name="edit" color="currentColor" size={22} aria-hidden="true"/>
-                        {publicationEditLabel}
                     </Link>}
                     <Link href={pattern.author.url}><Icon name="person_location" color="currentColor" size={22}/>{pattern.author.name}</Link>
                 </div>

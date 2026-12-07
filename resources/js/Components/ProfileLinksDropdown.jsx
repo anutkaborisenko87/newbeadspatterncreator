@@ -5,7 +5,7 @@ import {openCloseModal} from "../store/modalSlice.js";
 import {Link, usePage} from "@inertiajs/react";
 
 const ProfileLinksDropdown = ({classPrefix}) => {
-    const {auth_login_dropdown, auth_register_dropdown, auth_logout_dropdown, auth_profile_dropdown, locale} = usePage().props;
+    const {auth_login_dropdown, auth_register_dropdown, auth_logout_dropdown, auth_profile_dropdown, locale, routes, blogLabels} = usePage().props;
     const prefix = locale ? `/${locale}` : '';
     const dispatch = useDispatch();
     const {mode} = useSelector((state) => state.themeMode);

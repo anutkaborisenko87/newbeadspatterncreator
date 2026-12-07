@@ -12,6 +12,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Guarded(['id', 'created_at', 'updated_at', 'copied_from_id'])]
 class Pattern extends Model
 {
+    use Traits\HasPublicationAudience;
+
     public function blockedCommenters(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'pattern_comment_blocks');
@@ -52,6 +54,11 @@ class Pattern extends Model
         return $owner !== null && (int) $this->user_id === $owner && ($this->published || $this->isPrivateCopy());
     }
 
+    public function canPublishToGallery(?int $owner): bool
+    {
+        return $this->isInPersonalGalleryOf($owner) && !$this->isPrivateCopy() && !$this->publication_blocked;
+    }
+
     public function isPrivateCopy(): bool
     {
         return $this->copied_from_id !== null;
@@ -60,6 +67,18 @@ class Pattern extends Model
     public function isPubliclyShared(): bool
     {
         return $this->shared && !$this->publication_blocked && !$this->isPrivateCopy();
+    }
+
+    public function scopeAttachableToBlog(Builder $query): Builder
+    {
+        return $query->where('published', true)->where('publication_blocked', false)->whereNull('copied_from_id');
+    }
+
+    public function photoUrl(): ?string
+    {
+        return str_starts_with($this->photo ?? '', 'private:')
+            ? route('gallery.pattern.photo', $this, absolute: false)
+            : $this->photo;
     }
 
     public function scopePubliclyShared(Builder $query): Builder

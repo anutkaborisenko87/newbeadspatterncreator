@@ -93,11 +93,13 @@ class HandleInertiaRequests extends Middleware
             'bead_dictation' => fn () => __('main.bead_dictation'),
             'editor_draft_archive_error' => fn () => __('main.editor_draft_archive_error'),
             'current_lang' => !empty($currentLang) ? array_values($currentLang)[0] : [],
-            'nav_menu' => $navMenu,
+            'nav_menu' => fn () => [...$navMenu, ['id' => 'blog', 'href' => '/blog', 'title' => __('blog.index')]],
+            'blogLabels' => fn () => __('blog'),
             'footerSocialLinks' => $socialLinks->all(),
             'routes' => [
                 'logoLink' => !is_null($user) && $user?->is_admin ? route('filament.adminpannel.pages.dashboard') : '/',
                 'myGallery' => $user ? route('gallery.mine', absolute: false) : null,
+                'myBlog' => $user ? route('blog.author', encodeModelId($user->id), absolute: false) : null,
             ],
         ], $layoutProps->all());
 
