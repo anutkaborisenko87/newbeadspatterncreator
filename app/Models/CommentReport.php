@@ -18,15 +18,27 @@ class CommentReport extends Model
         return $this->belongsTo(User::class, 'reporter_id');
     }
 
+    public function reportedUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reported_user_id');
+    }
+
     public function review(string $status, string $decision): void
     {
+        $decision = trim($decision);
+        if ($decision === '' || mb_strlen($decision) > 4000) {
+            throw ValidationException::withMessages(['decision' => __('reports.decision_required')]);
+        }
+
         DB::transaction(function () use ($status, $decision) {
             $report = self::query()->lockForUpdate()->findOrFail($this->id);
-            if ($report->status !== 'pending' || !in_array($status, ['upheld', 'dismissed'], true) || trim($decision) === '') {
-                throw ValidationException::withMessages(['decision' => __('reports.review_error')]);
+            if ($report->status !== 'pending' || !in_array($status, ['upheld', 'dismissed'], true)) {
+                throw ValidationException::withMessages(['status' => __('reports.review_error')]);
             }
             $report->update(['status' => $status, 'decision' => $decision]);
-            $report->reporter->notify((new CommentReportReviewed($report))->locale($report->locale)->afterCommit());
+            foreach ([$report->reporter, $report->reportedUser] as $recipient) {
+                $recipient?->notify((new CommentReportReviewed($report))->locale($report->locale)->afterCommit());
+            }
         });
     }
 }

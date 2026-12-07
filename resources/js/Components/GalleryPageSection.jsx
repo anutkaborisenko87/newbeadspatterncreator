@@ -1,16 +1,21 @@
 import SelectComponent from "@/Components/SelectComponent";
 import SearchInput from "@/Components/SearchInput.jsx";
-import {useSelector} from "react-redux";
+import {useDispatch, useSelector} from "react-redux";
+import {useState} from "react";
 import Pagination from "@/Components/Pagination.jsx";
 import GalleryPatternCard from "@/Components/GalleryPatternCard.jsx";
 import Icon from "@/Components/Icon.jsx";
 import {updateQuery} from "@/hooks/updateQuery.js";
-import {usePage} from "@inertiajs/react";
+import {Link, router, usePage} from "@inertiajs/react";
+import {openCloseModal} from "@/store/modalSlice.js";
 
 const GalleryPageSection = ({data}) => {
     const {mode} = useSelector((state) => state.themeMode);
     const iconColor = mode === '' || mode === 'positive' ? '#031945' : (mode === 'negative' ? '#AEC2ED' : '#8FA8DE')
-    const {url, props: {ownGallery, authorGallery, likedGallery, galleryCardLabels}} = usePage();
+    const {url, props: {ownGallery, authorGallery, likedGallery, galleryCardLabels, blogLabels}} = usePage();
+    const dispatch = useDispatch();
+    const [followingPending, setFollowingPending] = useState(false);
+    const subscription = authorGallery?.subscription;
     const gallery = data.gallery_items;
     const publicGallery = !ownGallery && !authorGallery;
     const cardLabels = ownGallery ?? authorGallery ?? {...galleryCardLabels, ...likedGallery};
@@ -28,8 +33,29 @@ const GalleryPageSection = ({data}) => {
         event.preventDefault();
         updateQuery('patterns_search', new FormData(event.currentTarget).get('patterns_search').trim(), 'page');
     };
+    const toggleSubscription = () => {
+        if (!subscription) {
+            dispatch(openCloseModal({open: true, mode: 'login'}));
+            return;
+        }
+        router.put(subscription.url, {following: !subscription.following}, {
+            preserveScroll: true,
+            onStart: () => setFollowingPending(true),
+            onFinish: () => setFollowingPending(false),
+        });
+    };
     return (
         <>
+            {authorGallery?.blogUrl && <div className="my-gallery-width author-gallery-links">
+                <Link className="select-galery-component author-gallery-blog-link" href={authorGallery.blogUrl}>
+                    {blogLabels.author}
+                </Link>
+                {(subscription || authorGallery.subscriptionRequiresLogin) && <button type="button"
+                    className="select-galery-component author-gallery-blog-link" disabled={followingPending}
+                    onClick={toggleSubscription}>
+                    {subscription?.following ? blogLabels.unfollow : blogLabels.follow}
+                </button>}
+            </div>}
             {title && <h1 className="my-gallery-width my-gallery-title" style={{color: iconColor}}>
                 <Icon name="person_location" color={iconColor} size={22} aria-hidden="true"/>
                 {title}

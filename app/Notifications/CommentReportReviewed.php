@@ -24,10 +24,13 @@ class CommentReportReviewed extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        return (new MailMessage)->subject(__('reports.reviewed'))
+        $mail = (new MailMessage)->subject(__('reports.reviewed'))
             ->line(__('reports.reviewed').' #'.$this->report->id.' · '.$this->report->reported_login)
             ->line(__('reports.statuses.'.$this->report->status))
-            ->line($this->report->decision)
-            ->action(__('reports.mine'), route('profile.index').'#my-reports');
+            ->line($this->report->decision);
+
+        return (int) $notifiable->id === (int) $this->report->reporter_id
+            ? $mail->action(__('reports.mine'), route('profile.index').'#my-reports')
+            : $mail;
     }
 }

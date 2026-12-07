@@ -25,6 +25,38 @@ class AuthorGalleryCopyTest extends TestCase
         $this->withoutMiddleware([HandleInertiaRequests::class, LocaleMiddleware::class]);
     }
 
+    public function test_gallery_exposes_subscription_state_and_refreshes_follower_patterns(): void
+    {
+        $this->withoutVite();
+        $author = User::factory()->create(['login' => 'followed-artist']);
+        $viewer = User::factory()->create(['login' => 'gallery-follower']);
+        Pattern::create([
+            'user_id' => $author->id, 'published' => true, 'shared' => true, 'subscribers_only' => true,
+            'title' => 'Followers pattern',
+        ]);
+        $encoded = encodeModelId($author->id);
+        $gallery = route('gallery.author', $encoded);
+        $subscribe = route('blog.subscribe', $encoded);
+        $inertia = ['X-Inertia' => 'true'];
+        $this->mock(PageServiceInterface::class)->shouldReceive('getPageData')->with('gallery')->andReturn(
+            new PageDataDTO(1, 'Gallery', null, null, [], [], []),
+        );
+
+        $this->get($gallery, $inertia)->assertJsonPath('props.authorGallery.subscriptionRequiresLogin', true);
+        $this->actingAs($author)->get($gallery, $inertia)->assertJsonPath('props.authorGallery.subscription', null);
+        $this->actingAs($viewer)->get($gallery, $inertia)
+            ->assertJsonPath('props.authorGallery.subscription.following', false);
+
+        $this->from($gallery)->put($subscribe, ['following' => true])->assertRedirect($gallery);
+        $this->get($gallery, $inertia)->assertJsonPath('props.authorGallery.subscription.following', true);
+        $patterns = app(PatternService::class);
+        $this->assertSame(1, $patterns->getFilteredPatternsForAuthorGalery($encoded)['total']);
+
+        $this->from($gallery)->put($subscribe, ['following' => false])->assertRedirect($gallery);
+        $this->get($gallery, $inertia)->assertJsonPath('props.authorGallery.subscription.following', false);
+        $this->assertSame(0, $patterns->getFilteredPatternsForAuthorGalery($encoded)['total']);
+    }
+
     public function test_a_public_pattern_is_copied_once_to_the_viewers_personal_gallery(): void
     {
         $author = User::factory()->create(['login' => 'original-author']);

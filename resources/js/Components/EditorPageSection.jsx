@@ -128,8 +128,8 @@ const EditorWorkspace = ({data, onNewDraft, onPublish, onDiscard, onSaveCopy, ar
                         </button>
                         <button type="button"
                                 className="inline-flex cursor-pointer items-center border-0 bg-transparent p-0 disabled:cursor-default disabled:opacity-50"
-                                title={galleryPublication.revision ? galleryPublication.labels.save_changes : galleryPublication.labels.heading}
-                                aria-label={galleryPublication.revision ? galleryPublication.labels.save_changes : galleryPublication.labels.heading}
+                                title={galleryPublication.revision ? galleryPublication.labels.save_changes : galleryPublication.labels.save_pattern}
+                                aria-label={galleryPublication.revision ? galleryPublication.labels.save_changes : galleryPublication.labels.save_pattern}
                                 disabled={archiving}
                                 onClick={onPublish ?? (() => dispatch(openCloseModal({open: true, mode: 'login'})))}>
                             <Icon name="save" color={color} size={25} aria-hidden="true" />

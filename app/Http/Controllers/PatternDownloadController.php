@@ -23,7 +23,7 @@ class PatternDownloadController extends Controller
      */
     public function published(Request $request, Pattern $pattern, string $format): StreamedResponse
     {
-        abort_unless($pattern->isPubliclyShared() && $pattern->hasEditorDrawing(), 404);
+        abort_unless($pattern->isPubliclyShared() && $pattern->audienceAllows($request->user()?->id) && $pattern->hasEditorDrawing(), 404);
 
         return $this->download($request, $pattern, $format);
     }
@@ -52,7 +52,7 @@ class PatternDownloadController extends Controller
      * @param string $format The desired image format (e.g., 'jpg' or 'png').
      * @return StreamedResponse The streamed response containing the pattern image.
      */
-    private function download(Request $request, Pattern $pattern, string $format): StreamedResponse
+    public function download(Request $request, Pattern $pattern, string $format): StreamedResponse
     {
         $options = $request->validate([
             'dictation' => ['sometimes', 'boolean'],

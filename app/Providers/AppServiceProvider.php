@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Contracts\Services\BlogContentServiceInterface;
+use App\Contracts\Services\BlogPostServiceInterface;
 use App\Contracts\Services\CommentReportServiceInterface;
 use App\Contracts\Services\EditorDraftServiceInterface;
 use App\Contracts\Services\PageSectionsServiceInterface;
@@ -12,6 +14,8 @@ use App\Contracts\Services\PatternReportServiceInterface;
 use App\Contracts\Services\PatternServiceInterface;
 use App\Contracts\Services\ProfileServiceInterface;
 use App\Contracts\Services\WebPageServiceInterface;
+use App\Services\BlogContentService;
+use App\Services\BlogPostService;
 use App\Services\CommentReportService;
 use App\Services\EditorDraftService;
 use App\Services\PageSectionsService;
@@ -22,6 +26,7 @@ use App\Services\PatternReportService;
 use App\Services\PatternService;
 use App\Services\ProfileService;
 use App\Models\Pattern;
+use App\Models\User;
 use App\Services\WebPageService;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Vite;
@@ -44,6 +49,9 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(PatternReportServiceInterface::class, PatternReportService::class);
         $this->app->bind(WebPageServiceInterface::class, WebPageService::class);
         $this->app->bind(EditorDraftServiceInterface::class, EditorDraftService::class);
+        $this->app->bind(BlogPostServiceInterface::class, BlogPostService::class);
+        $this->app->bind(BlogContentServiceInterface::class, BlogContentService::class);
+
     }
 
     /**
@@ -52,8 +60,9 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Route::bind('discussionPattern', fn (string $value) =>
-            Pattern::query()->publiclyShared()->findOrFail(decodeModelId($value))
+            Pattern::query()->publiclyShared()->forAudience(auth()->id())->findOrFail(decodeModelId($value))
         );
+        Route::bind('author', fn (string $value) => User::findOrFail(decodeModelId($value)));
         Vite::prefetch(concurrency: 3);
     }
 }

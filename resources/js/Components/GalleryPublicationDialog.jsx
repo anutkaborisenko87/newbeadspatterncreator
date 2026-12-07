@@ -1,20 +1,25 @@
 import axios from 'axios';
-import {router} from '@inertiajs/react';
+import {router, usePage} from '@inertiajs/react';
 import {useRef, useState} from 'react';
 import Modal from '@/Components/Modal.jsx';
 
 export default function GalleryPublicationDialog({config, getSnapshot, onClose, onPublished}) {
     const {labels, categories, url, revision} = config;
+    const {blogLabels} = usePage().props;
     const publicationId = useRef(null);
     const [category, setCategory] = useState(revision?.category ?? '');
     const [publicationMode, setPublicationMode] = useState(revision ? 'replace' : '');
     const replacing = publicationMode === 'replace';
+    const originalAccess = revision?.shared ? (revision.subscribersOnly ? 'followers' : 'public') : 'private';
+    const [replacementAccess, setReplacementAccess] = useState(originalAccess);
+    const [newAccess, setNewAccess] = useState('');
+    const access = replacing ? replacementAccess : newAccess;
     const [saving, setSaving] = useState(false);
     const [errors, setErrors] = useState([]);
 
     async function submit(event) {
         event.preventDefault();
-        if (saving) return;
+        if (saving || !access) return;
         const form = new FormData(event.currentTarget);
         setSaving(true);
         setErrors([]);
@@ -28,7 +33,8 @@ export default function GalleryPublicationDialog({config, getSnapshot, onClose, 
                 category,
                 ...(revision ? {publicationMode: form.get('publicationMode')} : {}),
                 ...(category === 'new' ? {categoryName: form.get('categoryName')} : {}),
-                publishToGallery: form.get('publishToGallery') === 'on',
+                publishToGallery: access !== 'private',
+                subscribersOnly: access === 'followers',
             };
             const photo = form.get('photo');
             let body = payload;
@@ -54,7 +60,7 @@ export default function GalleryPublicationDialog({config, getSnapshot, onClose, 
     }
 
     return (
-        <Modal open title={replacing ? labels.save_changes : labels.heading} onClose={onClose} closeDisabled={saving} closeLabel={labels.cancel}>
+        <Modal open title={replacing ? labels.save_changes : labels.save_pattern} onClose={onClose} closeDisabled={saving} closeLabel={labels.cancel}>
             <form className="gallery-publication-form" onSubmit={submit}>
                 <fieldset disabled={saving}>
                     {revision && <label>{labels.revision_destination}
@@ -78,17 +84,23 @@ export default function GalleryPublicationDialog({config, getSnapshot, onClose, 
                         <input name="categoryName" required maxLength={255} />
                         <small>{labels.translation_hint}</small>
                     </label>}
-                    <label className="gallery-form-checkbox gallery-publication-visibility">
-                        <input key={publicationMode} type="checkbox" name="publishToGallery"
-                               defaultChecked={replacing ? revision.shared : true} />
-                        <span>{labels.publish_to_gallery}</span>
+                    <label>{blogLabels.audience}
+                        <select required name="audience" value={access}
+                                onChange={event => (replacing ? setReplacementAccess : setNewAccess)(event.target.value)}>
+                            <option value="" disabled>{blogLabels.choose}</option>
+                            <option value="public">{blogLabels.public}</option>
+                            <option value="followers">{blogLabels.followers}</option>
+                            <option value="private">{labels.private_gallery}</option>
+                        </select>
                     </label>
                 </fieldset>
                 {errors.length > 0 && <ul role="alert">{errors.map((message, index) => <li key={index}>{message}</li>)}</ul>}
                 <div className="gallery-publication-actions">
                     <button type="button" onClick={onClose} disabled={saving}>{labels.cancel}</button>
-                    <button type="submit" disabled={saving}>
-                        {replacing ? (saving ? labels.saving_changes : labels.save_changes) : (saving ? labels.saving : labels.publish)}
+                    <button type="submit" disabled={saving || !access}>
+                        {replacing ? (saving ? labels.saving_changes : labels.save_changes)
+                            : access === 'private' ? (saving ? labels.saving_changes : labels.save_pattern)
+                                : (saving ? labels.saving : labels.publish)}
                     </button>
                 </div>
             </form>

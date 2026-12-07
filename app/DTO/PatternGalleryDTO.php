@@ -89,7 +89,7 @@ final readonly class PatternGalleryDTO
             id: $encodedId,
             title: $pattern->title,
             description: $pattern->description,
-            photo: $pattern->photo,
+            photo: $pattern->photoUrl(),
             preview: $preview,
             link: match (true) {
                 $privateCopy => null,
@@ -129,10 +129,13 @@ final readonly class PatternGalleryDTO
             unpublishUrl: $owner !== null && (int) $pattern->user_id === (int) $owner && $pattern->isPubliclyShared()
                 ? route('gallery.mine.unpublish', $pattern, absolute: false) :
                 null,
-            publishUrl: $owner !== null && (int) $pattern->user_id === (int) $owner && !$pattern->isPubliclyShared()
+            publishUrl: $pattern->canPublishToGallery($owner) && !$pattern->shared
                 ? route('gallery.mine.publish', $pattern, absolute: false) : null,
-            visibilityLabel: $ownGallery && !$privateCopy && !$pattern->isPubliclyShared()
-                ? __('pattern_reports.'.($pattern->publication_blocked ? 'blocked' : 'withdrawn')) : null,
+            visibilityLabel: match (true) {
+                $ownGallery && !$privateCopy && !$pattern->isPubliclyShared() => __('pattern_reports.'.($pattern->publication_blocked ? 'blocked' : 'withdrawn')),
+                $pattern->subscribers_only && $pattern->isPubliclyShared() => __('blog.followers'),
+                default => null,
+            },
             editPublishedUrl: $pattern->canRevise($owner)
                 ? route('editor-draft.revision', ['pattern' => $pattern], absolute: false) : null,
             editPrivateCopyUrl: $privateCopy && $pattern->canEditSavedDrawing($owner)

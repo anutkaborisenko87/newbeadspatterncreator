@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Guarded(['id', 'created_at', 'updated_at', 'is_admin'])]
+#[Guarded(['id', 'created_at', 'updated_at', 'is_admin', 'blog_suspended'])]
 #[Hidden(['password', 'remember_token', 'created_at', 'updated_at'])]
 class User extends Authenticatable implements FilamentUser, MustVerifyEmail
 {
@@ -35,6 +35,6 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
 
     public function canAccessPanel(Panel $panel): bool
     {
-        return $this->is_admin;
+        return (bool) $this->is_admin;
     }
 }

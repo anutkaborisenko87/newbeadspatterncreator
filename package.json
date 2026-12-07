@@ -27,6 +27,10 @@
     },
     "dependencies": {
         "@reduxjs/toolkit": "^2.12.0",
+        "@tiptap/extension-image": "^3.35.1",
+        "@tiptap/pm": "^3.35.1",
+        "@tiptap/react": "^3.35.1",
+        "@tiptap/starter-kit": "^3.35.1",
         "axios": "^1.19.0",
         "html-to-image": "1.11.13",
         "pusher-js": "^8.6.0",

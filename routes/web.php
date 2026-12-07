@@ -1,6 +1,9 @@
 <?php
 
 use App\Http\Controllers\EditorDraftController;
+use App\Http\Controllers\BlogController;
+use App\Http\Controllers\BlogEngagementController;
+use App\Http\Controllers\BlogReportController;
 use App\Http\Controllers\BeadSpeechController;
 use App\Http\Controllers\GalleryController;
 use App\Http\Controllers\PagesController;
@@ -11,7 +14,6 @@ use App\Http\Controllers\PatternReportController;
 use App\Http\Controllers\PatternLikeController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
-use Inertia\Inertia;
 
 require __DIR__.'/auth.php';
 
@@ -36,10 +38,11 @@ Route::prefix('gallery/patterns/{discussionPattern}/comments')->where(['discussi
         Route::patch('/{commentId}', [PatternCommentController::class, 'update'])->whereNumber('commentId')->name('update');
         Route::delete('/{commentId}', [PatternCommentController::class, 'destroy'])->whereNumber('commentId')->name('destroy');
     });
+    Route::get('/feed', [PatternCommentController::class, 'feed'])->middleware('throttle:120,1,discussion-feed:')->name('web-feed');
     Route::get('/diagram', [PatternCommentController::class, 'diagram'])->name('diagram');
 });
 Route::get('/gallery/patterns/{pattern}/comments', function (\App\Models\Pattern $pattern) {
-    abort_unless($pattern->isPubliclyShared(), 404);
+    abort_unless($pattern->isPubliclyShared() && $pattern->audienceAllows(auth()->id()), 404);
     return redirect()->route('patterns.comments.show', encodeModelId($pattern->id));
 })->whereNumber('pattern')->name('patterns.comments.legacy');
 Route::post('/gallery/patterns/{pattern}/copy', [GalleryController::class, 'copy'])
@@ -48,12 +51,14 @@ Route::middleware('auth')->prefix('gallery/patterns/{pattern}/likes')->whereNumb
     Route::put('/', [PatternLikeController::class, 'update'])->name('gallery.pattern.likes.update');
     Route::get('/', [PatternLikeController::class, 'index'])->name('gallery.pattern.likes.index');
 });
+Route::get('/gallery/patterns/{pattern}/photo', [GalleryController::class, 'photo'])
+    ->whereNumber('pattern')->name('gallery.pattern.photo');
 Route::get('/gallery/patterns/{pattern}/download/{format}', [PatternDownloadController::class, 'published'])
     ->whereNumber('pattern')->whereIn('format', ['png', 'jpg'])->name('gallery.pattern.download');
 
 Route::middleware('auth')->prefix('my-gallery')->name('gallery.mine')->group(function () {
     Route::delete('/{pattern}/publication', [GalleryController::class, 'unpublish'])->name('.unpublish');
-    Route::get('/{pattern}/publication', [GalleryController::class,
+    Route::match(['get', 'put'], '/{pattern}/publication', [GalleryController::class,
         'publish'])->name('.publish');
     Route::get('/', [GalleryController::class, 'mine']);
     Route::delete('/{pattern}', [GalleryController::class, 'destroy'])->whereNumber('pattern')->name('.destroy');
@@ -99,6 +104,39 @@ Route::get('/gallery/patterns/{pattern}/preview/{format?}', [EditorDraftControll
 Route::get('/bead-speech/{language}/{number}/{count?}', BeadSpeechController::class)
     ->whereIn('language', ['uk', 'en', 'ru'])
     ->where(['number' => '[1-9][0-9]{0,9}', 'count' => '[1-9][0-9]{0,9}']);
+
+Route::prefix('blog')->name('blog.')->controller(BlogController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('/authors/{author}', 'index')->where('author', '[0-9a-z]+[0-9a-f]{12}')->name('author');
+    Route::get('/authors/{legacyAuthor}', 'redirectToAuthor')->whereNumber('legacyAuthor');
+    Route::get('/{legacyPost}', 'redirectToArticle')->whereNumber('legacyPost');
+    Route::get('/{post}/images/{key}', 'image')->whereNumber('post')->whereUuid('key')->name('image');
+    Route::get('/{post}/pattern/preview', 'preview')->whereNumber('post')->name('pattern.preview');
+    Route::get('/{post}/pattern/download', 'download')->whereNumber('post')->name('pattern.download');
+    Route::middleware('auth')->group(function () {
+        Route::get('/liked', 'liked')->name('liked');
+        Route::get('/reports/{report}/article', 'reportedArticle')->whereNumber('report')->name('reported.article');
+        Route::middleware('throttle:10,1,blog-reports:')->group(function () {
+            Route::post('/{post:slug}/reports', [BlogReportController::class, 'article'])->name('report.article');
+            Route::post('/authors/{author}/reports', [BlogReportController::class, 'author'])
+                ->where('author', '[0-9a-z]+[0-9a-f]{12}')->name('report.author');
+        });
+        Route::put('/{post}/like', [BlogEngagementController::class, 'like'])->whereNumber('post')->name('like');
+        Route::post('/{post}/comments', [BlogEngagementController::class, 'comment'])
+            ->whereNumber('post')->middleware('throttle:30,1,blog-comments:')->name('comment');
+        Route::put('/{post}/comment-blocks/{user}', [BlogEngagementController::class, 'block'])
+            ->whereNumber('post')->whereNumber('user')->name('block');
+        Route::get('/new', 'edit')->name('create');
+        Route::post('/', 'save')->name('store');
+        Route::get('/{legacyPost}/edit', 'redirectToEditor')->whereNumber('legacyPost');
+        Route::get('/{post:slug}/edit', 'edit')->where('post', '[a-z0-9]+(?:-[a-z0-9]+)*')->name('edit');
+        Route::post('/{post:slug}', 'save')->where('post', '[a-z0-9]+(?:-[a-z0-9]+)*')->name('update');
+        Route::delete('/{post}', 'delete')->whereNumber('post')->name('delete');
+        Route::post('/{post}/pattern/copy', 'copy')->whereNumber('post')->name('pattern.copy');
+        Route::put('/authors/{author}/subscription', 'subscribe')->where('author', '[0-9a-z]+[0-9a-f]{12}')->name('subscribe');
+    });
+    Route::get('/{post:slug}', 'show')->where('post', '[a-z0-9]+(?:-[a-z0-9]+)*')->name('show');
+});
 
 Route::get('/{slug?}', [PagesController::class, 'view'])
     ->where('slug', '[A-Za-z0-9\-/_]+')

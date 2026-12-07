@@ -7,6 +7,7 @@ use App\Models\PatternReport;
 use App\Services\PatternReportService;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
 use Filament\Tables\Columns\TextColumn;
@@ -43,10 +44,11 @@ class PatternReportResource extends Resource
                     Select::make('status')->label(__('reports.status'))->required()->live()->options([
                         'upheld' => __('reports.statuses.upheld'), 'dismissed' => __('reports.statuses.dismissed'),
                     ]),
+                    Textarea::make('decision')->label(__('reports.decision'))->required()->maxLength(4000),
                     Toggle::make('block')->label(__('pattern_reports.block'))
                         ->visible(fn ($get, PatternReport $record) => $record->pattern_id && $get('status') === 'upheld'),
                 ])->action(fn (PatternReport $record, array $data, PatternReportService $service) =>
-                    $service->review($record, $data['status'], $data['status'] === 'upheld' && !empty($data['block']))),
+                    $service->review($record, $data['status'], $data['decision'], $data['status'] === 'upheld' && !empty($data['block']))),
         ]);
     }
 

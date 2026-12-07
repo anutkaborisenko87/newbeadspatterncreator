@@ -19,7 +19,8 @@ return [
     'status' => 'Status',
     'details' => 'View details',
     'review' => 'Review',
-    'decision' => 'Administrator response',
+    'decision' => 'Decision explanation',
+    'decision_required' => 'Enter a decision explanation between 1 and 4000 characters.',
     'reviewed' => 'Your report has been reviewed',
     'review_error' => 'Refresh the page and check the report status.',
     'statuses' => [

@@ -74,6 +74,7 @@ class WebPageService implements WebPageServiceInterface
                     'description' => $original->description,
                     'category' => $original->category()->first()?->getKey(),
                     'shared' => (bool) $original->shared,
+                    'subscribersOnly' => (bool) $original->subscribers_only,
                     'discardUrl' => route('editor-draft.destroy', ['pattern' => $savedDraft, 'returnToEditor' => 1], absolute: false),
                 ];
             }

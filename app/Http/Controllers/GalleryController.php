@@ -4,12 +4,15 @@ namespace App\Http\Controllers;
 
 use App\Contracts\Services\PageSectionsServiceInterface;
 use App\Contracts\Services\PageServiceInterface;
+use App\Contracts\Services\BlogContentServiceInterface;
+use App\Models\BlogPost;
 use App\Models\Pattern;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
@@ -23,24 +26,51 @@ class GalleryController extends Controller
     ) {}
 
     /**
-     * Displays the author's gallery page.
+     * Displays the current user's gallery page with their patterns.
+     *
+     * @param Request $request The current HTTP request.
+     * @return Response The response containing the rendered gallery page.
+     */
+    public function photo(Request $request, Pattern $pattern): Response
+    {
+        $viewer = $request->user()?->id;
+        abort_unless($pattern->isInPersonalGalleryOf($viewer)
+            || ($pattern->isPubliclyShared() && $pattern->audienceAllows($viewer)), 404);
+        abort_unless(str_starts_with($pattern->photo ?? '', 'private:'), 404);
+        $disk = Storage::disk('local');
+        $path = substr($pattern->photo, strlen('private:'));
+        abort_unless($disk->exists($path), 404);
+
+        return $disk->response($path, headers: [
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    /**
+     * Displays the gallery page for a specific author.
      *
      * @param string $userId The ID of the author whose gallery is to be displayed.
-     * @return \Inertia\Response The Inertia response containing the gallery page data.
+     * @return Response The response containing the rendered gallery page for the author.
      */
-    public function indexAuthorGallery(string $userId): \Inertia\Response
+    public function indexAuthorGallery(Request $request, BlogContentServiceInterface $blogs, string $userId): Response
     {
         $pageData = $this->pageService->getPageData('gallery')->toArray();
         $pageData['data']['sections'] = [
             $this->pageSectionsService->getGalleryAuthorSection($userId),
             ...$pageData['data']['sections']
         ];
+        $author = User::findOrFail(decodeModelId($userId));
+        $blog = $blogs->author($author, $request->user());
         $pageData['authorGallery'] = [
             ...Arr::only(__('main.own_gallery'), ['photo', 'preview', 'comments', 'likes', 'empty']),
+            'blogUrl' => $blog['url'],
+            'subscription' => $blog['subscription'],
+            'subscriptionRequiresLogin' => !$request->user() && !$blog['suspended'],
             'copy' => __('main.author_gallery.copy'),
             'search' => __('main.author_gallery.search'),
         ];
-        return Inertia::render('Page', $pageData);
+        return Inertia::render('Page', $pageData)->toResponse($request)->header('Cache-Control', 'private, no-store');
     }
 
     /**
@@ -98,13 +128,33 @@ class GalleryController extends Controller
      */
     public function copy(Request $request, Pattern $pattern): RedirectResponse
     {
-        $owner = $request->user()->getKey();
-        abort_unless($pattern->isPubliclyShared() && (int) $pattern->user_id !== $owner, 404);
+        return $this->copyPattern($request, $pattern);
+    }
 
-        $saved = DB::transaction(function () use ($owner, $pattern) {
+    /**
+     * Copies a pattern to the current user's gallery.
+     *
+     * @param Request $request The current HTTP request.
+     * @param Pattern $pattern The pattern to be copied.
+     * @param BlogPost|null $post The blog post associated with the pattern, if any.
+     * @return RedirectResponse A redirect response back to the gallery page.
+     */
+    public function copyPattern(Request $request, Pattern $pattern, ?BlogPost $post = null): RedirectResponse
+    {
+        $owner = $request->user()->getKey();
+        abort_unless(($post || $pattern->isPubliclyShared()) && $pattern->audienceAllows($owner) && (int) $pattern->user_id !== $owner, 404);
+
+        $saved = DB::transaction(function () use ($owner, $pattern, $post) {
             User::query()->lockForUpdate()->findOrFail($owner);
-            $source = Pattern::query()->publiclyShared()->lockForUpdate()->findOrFail($pattern->getKey());
-            abort_if((int) $source->user_id === $owner, 404);
+            if ($post) {
+                $post = BlogPost::query()->lockForUpdate()->findOrFail($post->id);
+                abort_unless($post->allow_copy && $post->isVisibleTo($owner)
+                    && (int) $post->pattern_id === $pattern->id && (int) $post->user_id === (int) $pattern->user_id, 404);
+            }
+            $source = Pattern::query()->forAudience($owner)
+                ->when($post, fn ($query) => $query->attachableToBlog(), fn ($query) => $query->publiclyShared())
+                ->lockForUpdate()->findOrFail($pattern->getKey());
+            abort_if((int) $source->user_id === $owner || ($post && !$source->hasEditorDrawing()), 404);
 
             if (Pattern::where('user_id', $owner)->where('copied_from_id', $source->getKey())->exists()) {
                 return false;
@@ -180,8 +230,12 @@ class GalleryController extends Controller
      */
     public function publish(Request $request, Pattern $pattern): RedirectResponse
     {
-        abort_unless((int) $pattern->user_id === (int) $request->user()->id && !$pattern->isPrivateCopy(), 403);
-        Pattern::whereKey($pattern->id)->publiclyUnShared()->update(['published' => true, 'shared' => true]);
+        abort_unless($pattern->canPublishToGallery((int) $request->user()->id), 403);
+        $fields = $request->validate(['subscribersOnly' => [$request->isMethod('PUT') ? 'required' : 'sometimes', 'boolean']]);
+        Pattern::whereKey($pattern->id)->where('published', true)->publiclyUnShared()->update([
+            'published' => true, 'shared' => true,
+            'subscribers_only' => $fields['subscribersOnly'] ?? $pattern->subscribers_only,
+        ]);
         return back(303, [], route('gallery.mine'));
     }
 }

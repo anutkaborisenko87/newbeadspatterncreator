@@ -109,6 +109,45 @@ class GalleryPublicationTest extends TestCase
         $this->get(route('gallery.pattern.preview', $pattern))->assertOk()->assertHeader('Content-Type', 'image/png');
     }
 
+    public function test_author_can_publish_a_new_pattern_for_followers_then_make_it_public_in_a_revision(): void
+    {
+        $this->withoutMiddleware([HandleInertiaRequests::class, LocaleMiddleware::class]);
+        $author = User::factory()->create(['login' => 'publication-author']);
+        $reader = User::factory()->create(['login' => 'publication-reader']);
+        $category = PatternCategory::create();
+        $payload = [
+            'owner' => $author->id,
+            'version' => 1,
+            'drawing' => ['gridWidth' => 30, 'gridHeight' => 30, 'drawnCells' => ['20,20' => '#0000ff']],
+            'title' => 'Bracelet for followers',
+            'category' => $category->id,
+            'publicationId' => (string) Str::uuid(),
+            'publishToGallery' => true,
+            'subscribersOnly' => true,
+        ];
+
+        $this->actingAs($author)->postJson(route('editor-draft.publish'), $payload)->assertOk();
+        $pattern = Pattern::sole();
+        $this->assertTrue((bool) $pattern->subscribers_only);
+        $preview = route('gallery.pattern.preview', $pattern);
+        $this->actingAs($reader)->get($preview)->assertNotFound();
+        $this->put(route('blog.subscribe', encodeModelId($author->id)), ['following' => true])->assertRedirect();
+        $this->get($preview)->assertOk();
+        $this->put(route('blog.subscribe', encodeModelId($author->id)), ['following' => false])->assertRedirect();
+
+        $this->actingAs($author)->post(route('editor-draft.revision', $pattern))->assertRedirect();
+        $draft = Pattern::where('published', false)->sole();
+        $this->postJson(route('editor-draft.publish', $draft), [
+            ...$payload,
+            'version' => 9_000_000_000_000_000,
+            'publicationId' => (string) Str::uuid(),
+            'publicationMode' => 'replace',
+            'subscribersOnly' => false,
+        ])->assertOk();
+        $this->assertFalse((bool) $pattern->fresh()->subscribers_only);
+        $this->actingAs($reader)->get($preview)->assertOk();
+    }
+
     public function test_publication_translates_a_new_category_and_can_retry_after_service_failure(): void
     {
         $this->withoutMiddleware([HandleInertiaRequests::class, LocaleMiddleware::class]);
