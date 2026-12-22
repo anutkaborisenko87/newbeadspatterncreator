@@ -39,6 +39,13 @@ return [
     'profile_my_patterns_title' => 'Мои схемы',
     'profile_liked_title' => 'Мне понравились',
     'gallery_author_title' => 'Схемы автора: ',
+    'untitled_pattern' => 'Схема без названия',
+    'popular_patterns' => [
+        'title' => 'Популярные схемы',
+        'linkLabel' => 'Посмотреть все схемы',
+        'previous' => 'Предыдущая схема',
+        'next' => 'Следующая схема',
+    ],
     'own_gallery' => [
         'photo' => 'Фото изделия',
         'preview' => 'Превью схемы',

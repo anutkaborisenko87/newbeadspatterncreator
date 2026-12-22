@@ -2,6 +2,9 @@
 
 return [
     'index' => 'Блог',
+    'popular_articles' => 'Популярные статьи блога',
+    'previous_article' => 'Предыдущая статья',
+    'next_article' => 'Следующая статья',
     'mine' => 'Мой блог',
     'create' => 'Написать статью',
     'author' => 'Статьи автора',

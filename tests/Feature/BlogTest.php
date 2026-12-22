@@ -8,10 +8,12 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\LocaleMiddleware;
 use App\Models\BlogPost;
 use App\Models\BlogReport;
+use App\Models\PageSection;
 use App\Models\Pattern;
 use App\Models\User;
 use App\Notifications\BlogReportUpdate;
 use App\Services\BlogModeration;
+use App\Services\PageSectionsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -253,6 +255,40 @@ class BlogTest extends TestCase
             ->assertJsonCount(1, 'props.posts.data')->assertJsonPath('props.posts.data.0.title', $second->title);
         $this->actingAs($reader)->get(route('blog.liked', ['q' => 'green']), $inertia)
             ->assertJsonCount(0, 'props.posts.data');
+    }
+
+    public function test_popular_blog_section_returns_the_four_most_liked_public_articles(): void
+    {
+        $author = User::factory()->create(['login' => 'popular-author']);
+        $reader = User::factory()->create(['login' => 'popular-reader']);
+        $suspended = User::factory()->create(['login' => 'suspended-author', 'blog_suspended' => true]);
+        $fields = ['user_id' => $author->id, 'body' => 'Text', 'subscribers_only' => false];
+        $cover = (string) Str::uuid();
+        $popular = BlogPost::create([...$fields, 'title' => 'Popular', 'intro' => 'Intro', 'cover_key' => $cover]);
+        $popular->likes()->attach($reader);
+
+        $other = collect(range(1, 4))->map(
+            fn (int $index) => BlogPost::create([...$fields, 'title' => "Article {$index}"])
+        );
+        $other->first()->likes()->attach($author);
+        BlogPost::create([...$fields, 'title' => 'Private', 'subscribers_only' => true])->likes()->attach($reader);
+        BlogPost::create([...$fields, 'title' => 'Suspended', 'user_id' => $suspended->id])->likes()->attach($reader);
+        $blocked = BlogPost::create([...$fields, 'title' => 'Blocked']);
+        $blocked->forceFill(['publication_blocked' => true])->save();
+        $blocked->likes()->attach($reader);
+
+        $section = new PageSection([
+            'slug' => 'popular_blog_section',
+            'validation_rules' => json_encode(config('page_sections.popular_blog_section.validation_rules')),
+        ]);
+        $section->setRelation('translate', null);
+        $articles = (new PageSectionsService(collect([$section])))->getPageSections()->first()['articles'];
+
+        $this->assertSame([$popular->id, $other[3]->id, $other[2]->id, $other[1]->id], array_column($articles, 'id'));
+        $this->assertSame('Intro', $articles[0]['intro']);
+        $this->assertSame(route('blog.image', [$popular, $cover], absolute: false), $articles[0]['cover']);
+        $this->assertSame(route('blog.show', $popular, absolute: false), $articles[0]['url']);
+        $this->assertSame(route('blog.author', encodeModelId($author->id), absolute: false), $articles[0]['author']['url']);
     }
 
     public function test_article_urls_use_unique_slugs_and_update_when_the_title_changes(): void

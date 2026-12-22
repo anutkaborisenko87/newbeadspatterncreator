@@ -95,6 +95,7 @@ class HandleInertiaRequests extends Middleware
             'current_lang' => !empty($currentLang) ? array_values($currentLang)[0] : [],
             'nav_menu' => fn () => [...$navMenu, ['id' => 'blog', 'href' => '/blog', 'title' => __('blog.index')]],
             'blogLabels' => fn () => __('blog'),
+            'popularPatternLabels' => fn () => __('main.popular_patterns'),
             'footerSocialLinks' => $socialLinks->all(),
             'routes' => [
                 'logoLink' => !is_null($user) && $user?->is_admin ? route('filament.adminpannel.pages.dashboard') : '/',

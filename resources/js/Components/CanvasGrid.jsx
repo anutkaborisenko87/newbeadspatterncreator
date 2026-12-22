@@ -2,9 +2,9 @@ import {useEffect, useState} from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useCanvasGrid } from "../hooks/useCanvasGrid";
 import { drawGrid, drawVerticalGrid, getHalfCellShift, getHorizontalPosition } from "../utils/drawGrid";
-import { addCell, commitDrawing, setDrawnCells } from "../store/gridSlice.js";
+import { addCell, commitDrawing, replaceDrawing, setDrawnCells } from "../store/gridSlice.js";
 import { floodFill } from "../utils/floodFill";
-import { copyCells, pasteCells } from "../utils/selectionClipboard.js";
+import { copyCells, pasteCells, removeSelectedCells } from "../utils/selectionClipboard.js";
 import { underlayRect } from "../utils/imageUnderlay.js";
 
 export const CanvasGrid = ({ offsetDirection = null, clipboardRef, underlay }) => {
@@ -211,21 +211,34 @@ export const CanvasGrid = ({ offsetDirection = null, clipboardRef, underlay }) =
     };
 
     const handleSelectionKeyDown = (event) => {
-        if ((!event.ctrlKey && !event.metaKey) || !selectionStart || !selectionEnd) return;
-        if (event.code === "KeyC") {
+        if (!selectionStart || !selectionEnd || event.isComposing) return;
+        const modifier = event.ctrlKey || event.metaKey;
+        const cut = modifier && event.code === "KeyX";
+        const remove = !modifier && event.key === "Delete";
+        if (event.altKey || ((cut || remove) && event.shiftKey)) return;
+
+        if (cut || remove) {
+            event.preventDefault();
+            if (event.repeat) return;
+            if (cut) clipboardRef.current = copyCells(drawnCells, selectionStart, selectionEnd, cellSize);
+            const cells = removeSelectedCells(drawnCells, selectionStart, selectionEnd, cellSize);
+            if (cells !== drawnCells) dispatch(replaceDrawing(cells));
+            setIsSelecting(false);
+            return;
+        }
+        if (modifier && event.code === "KeyC") {
             event.preventDefault();
             clipboardRef.current = copyCells(drawnCells, selectionStart, selectionEnd, cellSize);
             setIsSelecting(false);
         }
-        if (event.code === "KeyV" && clipboardRef.current) {
+        if (modifier && event.code === "KeyV" && clipboardRef.current) {
             event.preventDefault();
             const cells = pasteCells(
                 drawnCells, clipboardRef.current, selectionStart,
                 selectionEnd.visibleColumn < selectionStart.visibleColumn,
                 cellSize, margin, gridWidth, gridHeight
             );
-            dispatch(setDrawnCells(cells));
-            dispatch(commitDrawing());
+            dispatch(replaceDrawing(cells));
             setIsSelecting(false);
         }
     };

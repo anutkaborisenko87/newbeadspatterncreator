@@ -1,10 +1,24 @@
 <?php
 
-
+use App\Contracts\Services\BlogContentServiceInterface;
 use App\Contracts\Services\PatternServiceInterface;
 use App\DTO\PatternCategoryDTO;
 use App\Models\PatternCategory;
 use Illuminate\Support\Facades\Auth;
+
+if (!function_exists('getPopularBlogArticles')) {
+    function getPopularBlogArticles(): array
+    {
+        return app(BlogContentServiceInterface::class)->getPopularArticles();
+    }
+}
+
+if (!function_exists('getPopularPatterns')) {
+    function getPopularPatterns(): array
+    {
+        return app(PatternServiceInterface::class)->getPopularPatterns();
+    }
+}
 
 if (!function_exists('getPatternCategoryList')) {
     function getPatternCategoryList(): array

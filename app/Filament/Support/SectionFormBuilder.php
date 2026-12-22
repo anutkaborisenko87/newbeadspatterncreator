@@ -10,6 +10,7 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\RichEditor;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
+use Illuminate\Support\Arr;
 
 class SectionFormBuilder
 {
@@ -23,23 +24,25 @@ class SectionFormBuilder
             ? json_decode($record->validation_rules, true, flags: JSON_THROW_ON_ERROR)
             : config("page_sections.{$sectionType}.validation_rules", []);
 
-        return [
-            Tabs::make('Translations')
-                ->tabs(
-                    Language::getAllEnableLanguages()
-                        ->map(fn (Language $language) =>
-                        Tab::make($language->title)
-                            ->schema(
-                                self::buildFields(
-                                    $rules,
-                                    "translations.{$language->id}"
-                                )
-                            )
-                        )
-                        ->all()
-                )
-                ->columnSpanFull(),
-        ];
+        $rules = Arr::dot($rules);
+        $sharedFields = PageSection::sharedFields($sectionType);
+        $localizedRules = Arr::except($rules, $sharedFields);
+        $fields = self::buildFields(Arr::only($rules, $sharedFields), 'shared_content');
+
+        if ($localizedRules === []) {
+            return $fields;
+        }
+
+        $fields[] = Tabs::make('Translations')
+            ->tabs(
+                Language::getAllEnableLanguages()
+                    ->map(fn (Language $language) => Tab::make($language->title)
+                        ->schema(self::buildFields($localizedRules, "translations.{$language->id}")))
+                    ->all()
+            )
+            ->columnSpanFull();
+
+        return $fields;
     }
 
     private static function buildFields(
@@ -51,16 +54,8 @@ class SectionFormBuilder
         foreach ($rules as $name => $type) {
 
             $path = "{$prefix}.{$name}";
-            if (is_array($type)) {
-                array_push(
-                    $fields,
-                    ...self::buildFields($type, $path)
-                );
-
-                continue;
-            }
-
             $label = str($name)
+                ->afterLast('.')
                 ->replace('_', ' ')
                 ->title()
                 ->toString();

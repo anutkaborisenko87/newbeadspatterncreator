@@ -49,6 +49,7 @@ class SectionsRelationManager extends RelationManager
                     EditAction::make()
                         ->fillForm(function (PageSection $record): array {
                             $data = $record->attributesToArray();
+                            $data['shared_content'] = $record->sharedContent();
 
                             $data['translations'] = $record->translations()
                                 ->get()

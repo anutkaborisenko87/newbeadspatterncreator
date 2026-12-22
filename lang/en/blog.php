@@ -2,6 +2,9 @@
 
 return [
     'index' => 'Blog',
+    'popular_articles' => 'Popular blog articles',
+    'previous_article' => 'Previous article',
+    'next_article' => 'Next article',
     'mine' => 'My blog',
     'create' => 'Write an article',
     'author' => 'Author’s articles',
