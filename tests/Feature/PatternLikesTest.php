@@ -5,8 +5,10 @@ namespace Tests\Feature;
 use App\DTO\PatternGalleryDTO;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\LocaleMiddleware;
+use App\Models\PageSection;
 use App\Models\Pattern;
 use App\Models\User;
+use App\Services\PageSectionsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -63,6 +65,39 @@ class PatternLikesTest extends TestCase
         $this->assertTrue($likes()['liked']);
         $this->putJson($url, ['liked' => false])->assertStatus(303);
         $this->actingAs($author)->getJson($list)->assertExactJson(['users' => []]);
+    }
+
+    public function test_popular_patterns_section_returns_the_four_most_liked_public_patterns(): void
+    {
+        $author = User::factory()->create(['login' => 'pattern-author']);
+        $reader = User::factory()->create(['login' => 'pattern-reader']);
+        $fields = ['user_id' => $author->id, 'published' => true, 'shared' => true];
+        $popular = Pattern::create([
+            ...$fields,
+            'title' => 'Flower pattern',
+            'description' => 'A beaded flower',
+            'preview_image' => '/images/flower.png',
+        ]);
+        $popular->likes()->create(['user_id' => $reader->id]);
+        $others = collect(range(1, 4))->map(fn (int $index) => Pattern::create([...$fields, 'title' => "Pattern {$index}"]));
+
+        foreach ([['subscribers_only' => true], ['publication_blocked' => true], ['shared' => false], ['published' => false]] as $hidden) {
+            Pattern::create([...$fields, ...$hidden])->likes()->create(['user_id' => $reader->id]);
+        }
+
+        $section = new PageSection([
+            'slug' => 'popular_patterns_section',
+            'validation_rules' => json_encode(config('page_sections.popular_patterns_section.validation_rules')),
+        ]);
+        $section->setRelation('translate', null);
+        $patterns = (new PageSectionsService(collect([$section])))->getPageSections()->first()['patterns'];
+
+        $this->assertSame([$popular->id, $others[3]->id, $others[2]->id, $others[1]->id], array_column($patterns, 'id'));
+        $this->assertSame('/images/flower.png', $patterns[0]['cover']);
+        $this->assertSame('A beaded flower', $patterns[0]['intro']);
+        $this->assertSame(route('patterns.comments.show', encodeModelId($popular->id), absolute: false), $patterns[0]['url']);
+        $this->assertSame(route('gallery.author', encodeModelId($author->id), absolute: false), $patterns[0]['author']['url']);
+        $this->assertNull($patterns[1]['cover']);
     }
 
     public function test_private_patterns_do_not_accept_likes(): void

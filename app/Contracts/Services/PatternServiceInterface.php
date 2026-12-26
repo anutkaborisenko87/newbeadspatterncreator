@@ -22,6 +22,8 @@ interface PatternServiceInterface
      */
     public function getTopRatedPreviews(): array;
 
+    public function getPopularPatterns(): array;
+
     /**
      * Retrieves filtered patterns for the common gallery.
      *

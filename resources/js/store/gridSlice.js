@@ -72,6 +72,11 @@ const gridSlice = createSlice({
         setDrawnCells: (state, action) => {
             state.drawnCells = action.payload;
         },
+        replaceDrawing: (state, action) => {
+            state.undoStack.push({...state.drawnCells});
+            state.drawnCells = action.payload;
+            state.redoStack = [];
+        },
         importCells: (state, action) => {
             state.undoStack.push({...state.drawnCells});
             state.drawnCells = {...state.drawnCells, ...action.payload};
@@ -121,6 +126,7 @@ export const {
     setEditorView,
     setPenColor,
     setDrawnCells,
+    replaceDrawing,
     importCells,
     addCell,
     commitDrawing,

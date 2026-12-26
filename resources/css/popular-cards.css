@@ -1,0 +1,112 @@
+.popular-cards {
+    box-sizing: border-box;
+    margin-block-end: 2rem;
+}
+
+.popular-cards-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .75rem 1rem;
+}
+
+.popular-cards-header h2 {
+    flex: 1 1 auto;
+    font-size: clamp(1.25rem, 3vw, 2rem);
+    font-weight: 600;
+}
+
+.popular-cards a {
+    text-decoration: underline;
+    text-underline-offset: .15em;
+}
+
+.popular-cards-controls {
+    display: flex;
+    gap: .5rem;
+}
+
+.popular-cards-controls button {
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 1px solid currentColor;
+    border-radius: .5rem;
+    font-size: 1.5rem;
+}
+
+.popular-cards-controls button:disabled {
+    opacity: .4;
+}
+
+.popular-cards .popular-cards-track {
+    --card-gap: 1rem;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 100%;
+    gap: var(--card-gap);
+    margin-block-start: 1rem;
+    padding: 0 0 .5rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+}
+
+.popular-cards-card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+    border-radius: .65rem;
+    scroll-snap-align: start;
+    overflow-wrap: anywhere;
+}
+
+.popular-cards-card img {
+    box-sizing: border-box;
+    flex-shrink: 0;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+}
+
+.popular-cards-card img.popular-cards-contained,
+.popular-cards-card img.popular-cards-placeholder {
+    object-fit: contain;
+    background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.popular-cards-card img.popular-cards-placeholder {
+    padding: 1rem;
+}
+
+.popular-cards-content {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: .6rem;
+    padding: .85rem;
+}
+
+.popular-cards-content h3 {
+    font-weight: 600;
+}
+
+.popular-cards-author {
+    margin-block-start: auto;
+}
+
+@media (min-width: 600px) {
+    .popular-cards .popular-cards-track { grid-auto-columns: calc((100% - var(--card-gap)) / 2); }
+}
+
+@media (min-width: 850px) {
+    .popular-cards .popular-cards-track { grid-auto-columns: calc((100% - 2 * var(--card-gap)) / 3); }
+}
+
+@media (min-width: 1100px) {
+    .popular-cards .popular-cards-track { grid-auto-columns: calc((100% - 3 * var(--card-gap)) / 4); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .popular-cards-track { scroll-behavior: smooth; }
+}

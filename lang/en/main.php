@@ -36,6 +36,13 @@ return [
         'error' => 'Could not load the list.',
         'close' => 'Close',
     ],
+    'untitled_pattern' => 'Untitled pattern',
+    'popular_patterns' => [
+        'title' => 'Popular patterns',
+        'linkLabel' => 'View all patterns',
+        'previous' => 'Previous pattern',
+        'next' => 'Next pattern',
+    ],
     'own_gallery' => [
         'photo' => 'Product photo',
         'preview' => 'Pattern preview',

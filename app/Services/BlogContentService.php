@@ -111,8 +111,7 @@ class BlogContentService implements BlogContentServiceInterface
         }
 
         match ($sort) {
-            'likes' => $posts->withCount(['likes' => fn (Builder $users) => $users
-                ->whereColumn('users.id', '!=', 'blog_posts.user_id')])->orderByDesc('likes_count'),
+            'likes' => $this->orderByLikes($posts),
             'comments' => $posts->withCount('comments')->orderByDesc('comments_count'),
             default => null,
         };
@@ -120,13 +119,32 @@ class BlogContentService implements BlogContentServiceInterface
 
         return $posts->orderBy('created_at', $direction)->orderBy('id', $direction)->paginate(12)
             ->appends(array_filter(['q' => $search, 'sort' => $sort], fn (string $value) => $value !== ''))
-            ->through(fn (BlogPost $post) => [
-                ...$this->summary($post),
-                'author' => [
-                    'name' => $post->user->login,
-                    'url' => route('blog.author', encodeModelId($post->user_id), absolute: false),
-                ],
-            ]);
+            ->through($this->listSummary(...));
+    }
+
+    public function getPopularArticles(): array
+    {
+        return $this->orderByLikes(BlogPost::query()->published()->forAudience(null)
+            ->with('user:id,login,blog_suspended'))
+            ->latest()->orderByDesc('id')->limit(4)->get()
+            ->map($this->listSummary(...))->all();
+    }
+
+    private function orderByLikes(Builder $posts): Builder
+    {
+        return $posts->withCount(['likes' => fn (Builder $users) => $users
+            ->whereColumn('users.id', '!=', 'blog_posts.user_id')])->orderByDesc('likes_count');
+    }
+
+    private function listSummary(BlogPost $post): array
+    {
+        return [
+            ...$this->summary($post),
+            'author' => [
+                'name' => $post->user->login,
+                'url' => route('blog.author', encodeModelId($post->user_id), absolute: false),
+            ],
+        ];
     }
 
     /**

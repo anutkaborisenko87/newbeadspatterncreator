@@ -57,6 +57,13 @@ interface BlogContentServiceInterface
         string $search = '', string $sort = 'newest'): mixed;
 
     /**
+     * Retrieves a list of popular blog articles.
+     *
+     * @return array An array containing popular blog articles.
+     */
+    public function getPopularArticles(): array;
+
+    /**
      * Retrieves detailed data for a specific blog post.
      *
      * @param BlogPost $post The blog post instance for which to retrieve data.

@@ -16,8 +16,39 @@ return [
             ]
         ],
     ],
+    'popular_blog_section' => [
+        'label' => 'Popular Blog Articles',
+        'shared_fields' => ['blog_url', 'articles'],
+        'validation_rules' => [
+            'title' => 'string',
+            'blog_link_label' => 'string',
+            'blog_url' => 'string',
+            'articles' => 'function',
+        ],
+        'defaults' => [
+            'articles' => 'getPopularBlogArticles',
+        ],
+    ],
+    'popular_patterns_section' => [
+        'label' => 'Popular Patterns',
+        'shared_fields' => ['gallery_url', 'patterns'],
+        'validation_rules' => [
+            'title' => 'string',
+            'gallery_link_label' => 'string',
+            'gallery_url' => 'string',
+            'patterns' => 'function',
+        ],
+        'defaults' => [
+            'patterns' => 'getPopularPatterns',
+        ],
+    ],
     'gallery_page_section' => [
         'label' => 'Gallery Page Sections',
+        'shared_fields' => [
+            'category_select.category_select_items',
+            'sort_select.sort_select_items',
+            'gallery_items',
+        ],
         'validation_rules' => [
             'category_select' => [
                 'category_select_placeholder' => 'string',
@@ -35,6 +66,7 @@ return [
     ],
     'aboutus_page_section' => [
         'label' => 'About Us Page Sections',
+        'shared_fields' => ['rated_pictures'],
         'validation_rules' => [
             'title' => 'string',
             'main_text' => 'text_editor',

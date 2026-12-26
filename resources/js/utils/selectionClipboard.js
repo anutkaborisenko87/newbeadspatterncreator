@@ -1,8 +1,14 @@
+function selectionBounds(start, end, cellSize) {
+    return {
+        left: Math.min(start.x, end.x),
+        top: Math.min(start.y, end.y),
+        width: Math.abs(start.x - end.x) + cellSize,
+        height: Math.abs(start.y - end.y) + cellSize,
+    };
+}
+
 export function copyCells(drawnCells, start, end, cellSize) {
-    const left = Math.min(start.x, end.x);
-    const top = Math.min(start.y, end.y);
-    const width = Math.abs(start.x - end.x) + cellSize;
-    const height = Math.abs(start.y - end.y) + cellSize;
+    const {left, top, width, height} = selectionBounds(start, end, cellSize);
     const cells = {};
 
     for (const [key, color] of Object.entries(drawnCells)) {
@@ -13,6 +19,21 @@ export function copyCells(drawnCells, start, end, cellSize) {
     }
 
     return { cells, width, height };
+}
+
+export function removeSelectedCells(drawnCells, start, end, cellSize) {
+    const {left, top, width, height} = selectionBounds(start, end, cellSize);
+    let nextCells = drawnCells;
+
+    for (const key of Object.keys(drawnCells)) {
+        const [x, y] = key.split(",").map(Number);
+        if (x >= left && x < left + width && y >= top && y < top + height) {
+            if (nextCells === drawnCells) nextCells = {...drawnCells};
+            delete nextCells[key];
+        }
+    }
+
+    return nextCells;
 }
 
 export function pasteCells(drawnCells, clipboard, start, fromRight, cellSize, margin, gridWidth, gridHeight) {

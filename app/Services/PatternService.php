@@ -12,6 +12,7 @@ use App\QueryFilters\MyPatternsSortBy;
 use App\QueryFilters\PatternCategoryFilter;
 use App\QueryFilters\PatternsSearch;
 use App\QueryFilters\PatternsSortBy;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pipeline\Pipeline;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -54,17 +55,37 @@ class PatternService implements PatternServiceInterface
      */
     public function getTopRatedPreviews(): array
     {
-        return $this->model::query()
-            ->where('published', true)->publiclyShared()->forAudience(null)
+        return $this->popularPatternsQuery()
             ->where(fn ($query) => $query->whereNotNull('pattern_data->galleryPublicationId')
                 ->orWhere(fn ($query) => $query->whereNotNull('preview_image')->where('preview_image', '!=', '')))
-            ->withCount('likes')->orderByDesc('likes_count')->orderByDesc('id')
-            ->limit(4)->get()
+            ->get()
             ->map(fn (Pattern $pattern) => [
                 'id' => $pattern->getKey(),
                 'title' => $pattern->title,
                 'preview' => $pattern->galleryPreviewUrl(),
             ])->all();
+    }
+
+    public function getPopularPatterns(): array
+    {
+        return $this->popularPatternsQuery()->with('user:id,login')->get()
+            ->map(fn (Pattern $pattern) => [
+                'id' => $pattern->getKey(),
+                'title' => trim($pattern->title ?? '') ?: __('main.untitled_pattern'),
+                'intro' => $pattern->description,
+                'cover' => $pattern->galleryPreviewUrl() ?: $pattern->photoUrl(),
+                'url' => route('patterns.comments.show', encodeModelId($pattern->getKey()), absolute: false),
+                'author' => [
+                    'name' => $pattern->user->login,
+                    'url' => route('gallery.author', encodeModelId($pattern->user_id), absolute: false),
+                ],
+            ])->all();
+    }
+
+    private function popularPatternsQuery(): Builder
+    {
+        return $this->model::query()->where('published', true)->publiclyShared()->forAudience(null)
+            ->withCount('likes')->orderByDesc('likes_count')->orderByDesc('id')->limit(4);
     }
 
     /**

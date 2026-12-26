@@ -5,4 +5,6 @@ return [
     'getSortByList' => 'Sorting options',
     'getMainGalleryItemsList' => 'Gallery items',
     'getMainRatedPicturesList' => 'Rated pictures',
+    'getPopularBlogArticles' => 'Popular blog articles',
+    'getPopularPatterns' => 'Popular patterns',
 ];

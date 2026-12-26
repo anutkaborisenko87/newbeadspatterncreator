@@ -253,6 +253,15 @@ class PageSectionSeeder extends Seeder
             }
         }
 
-
+        PageSection::firstOrCreate(['slug' => 'popular_blog_section'], [
+            'page_id' => $homePageId,
+            'order' => 1,
+            'validation_rules' => json_encode(config('page_sections.popular_blog_section.validation_rules'), JSON_THROW_ON_ERROR),
+        ]);
+        PageSection::firstOrCreate(['slug' => 'popular_patterns_section'], [
+            'page_id' => $homePageId,
+            'order' => 2,
+            'validation_rules' => json_encode(config('page_sections.popular_patterns_section.validation_rules'), JSON_THROW_ON_ERROR),
+        ]);
     }
 }
